@@ -14,7 +14,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.RectF
-import android.os.SystemClock
 import android.text.Layout
 import android.text.Selection
 import android.text.Spannable
@@ -71,7 +70,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     var onMenuItem: ((String, Int, Int) -> Unit)? = null
     /** The scroll rule's wish for the host's bars (true: hide). When set, the view follows the rule; the host decides. */
     var onChromeRequest: ((Boolean) -> Unit)? = null
-    /** Asked before a tap on the text sends the bars away. */
+    /** No longer asked (0.2.10: a tap leaves the bars); kept so hosts that set it still build. */
     var canHideChrome: (() -> Boolean)? = null
     /** The selection menu's Share; without it, the system's share sheet. */
     var onShare: ((String) -> Unit)? = null
@@ -150,6 +149,9 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     val displayedText: String get() = scripture?.text ?: ""
 
     fun display(scripture: ScriptureText, theme: ScriptureTextTheme) {
+        // The first text a view shows (the app opening, a tab first shown) leaves the bar as it is: the reader is finding their way. An
+        // empty text (a host's placeholder while it reads the first) is not a text on show.
+        val replacing = this.scripture?.text?.isNotEmpty() == true
         this.scripture = scripture
         style(theme)
 
@@ -160,7 +162,40 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         scrollTo(y = 0, animated = false)
         // Text that fits the screen has been read to its end as soon as it shows.
         whenLaidOut { post { reportEndIfAtBottom(userDriven = false) } }
+        // The host's bar is settled for the new text once it is laid out, and looked at again shortly after, as on iOS (0.2.10).
+        barSettlesForNewText = replacing
+        val generation = ++barSettleGeneration
+        whenLaidOut {
+            for (delay in barSettleDelays) postDelayed({
+                if (generation == barSettleGeneration) settleBarForNewText(last = delay == barSettleDelays.last())
+            }, delay)
+        }
     }
+
+    /** A new text is on show and the reader has not dragged it yet: the host's bar is still to follow it. */
+    private var barSettlesForNewText = false
+    /** Counts the texts shown, so a look meant for one text does nothing to the next. */
+    private var barSettleGeneration = 0
+
+    /**
+     * The host's bar for a new text that replaces one on show (0.2.10, as iOS's 0.2.9; a chapter, a verse chosen, a devotional's day):
+     * away for a text longer than the view, so the reading starts with the whole screen; there for a text that fits, which is read at
+     * a glance and left for something else. Looked at again as the text settles, until the reader drags it (the scroll rule then has
+     * it) or the last look.
+     */
+    internal fun settleBarForNewText(last: Boolean) {
+        if (!barSettlesForNewText || !scrolls) return
+        val request = onChromeRequest ?: return
+        val fits = textFitsView ?: return
+        if (fits) barScrollRule.reset(at = scrollOffset) else barScrollRule.forceHidden(at = scrollOffset)
+        request(!fits)
+        if (last) barSettlesForNewText = false
+    }
+
+    /** Whether the whole text fits the visible area; null before the view and its text have a size. */
+    private val textFitsView: Boolean?
+        get() = if (scripture == null || scroll.height <= 0 || textView.height <= 0 || textView.layout == null) null
+                else scroll.maxScroll <= density
 
     /**
      * The text on show in another theme (night mode, a font, a size): styled again where the reader is, not from its top. The verse at
@@ -358,13 +393,10 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     private fun scrolled() {
         val offset = scrollOffset
         val byReader = userDriven
+        // The bar follows the scroll (`ScriptureBarScrollRule`); a touch near the bottom edge no longer brings it (0.2.10, as iOS's
+        // 0.2.8). The text does not move past its top or its end here (Android has no bounce), so the rule never reads a spring back.
         if (onChromeRequest != null && byReader) {
-            if (touching && isInBottomZone(lastTouchY)) {
-                // A finger dragged down into the bar's area wants the bar, not the scroll rule.
-                showBarAfterEdgeTouch()
-            } else {
-                barScrollRule.update(offset = offset, maxOffset = scroll.maxScroll / density.toDouble())?.let { hide -> onChromeRequest?.invoke(hide) }
-            }
+            barScrollRule.update(offset = offset, maxOffset = scroll.maxScroll / density.toDouble())?.let { hide -> onChromeRequest?.invoke(hide) }
         }
         reportEndIfAtBottom(userDriven = byReader)
         if (abs(lastReportedOffset - offset) > 2) {
@@ -542,35 +574,31 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         if (touchBeganWithSelection || touchBeganWhileScrolling || textView.hasSelection()) return
         clearVerseFocus()          // a short chapter cannot scroll, so a tap on the text ends the focus too
         tapTarget(x, y)?.let { target -> if (target.kind != TapKind.word) return }
-        onChromeRequest?.let { request ->
-            if (barScrollRule.hidden) {
-                // a tap brings the bar back
-                barScrollRule.reset(at = scrollOffset)
-                request(false)
-            } else if (SystemClock.uptimeMillis() - barShownByTouchAt < tapAfterShowWindow) {
-                // the same touch has just brought the bar back: leave it
-            } else if (!reportsDragEnd && canHideChrome?.invoke() == true) {
-                // and a tap on the text sends it away (Automatic Fullscreen has its own tap: the host says through `canHideChrome`)
-                barScrollRule.forceHidden(at = scrollOffset)
-                request(true)
-            }
-        }
+        // A tap leaves the host's bar as it is (0.2.10, as iOS's 0.2.8): the bar follows the scroll and a push past the end, and
+        // the host decides what a plain tap does (Automatic Fullscreen). `canHideChrome` is no longer asked.
         onGesture?.invoke(ScriptureViewerGesture.plainTap)
     }
 
-    private fun isInBottomZone(y: Float): Boolean = y > height - bottomEdgeZoneDp * density
-
-    /** The rule for a touch in the bottom zone: it brings back a bar that scrolling hid. */
-    internal fun showBarAfterEdgeTouch() {
+    /**
+     * The bar and a drag at the edges (0.2.10, as iOS's 0.2.8 and 0.2.9): a push past the end of the text (on a text too short to
+     * scroll, any push up) shows the bar if hidden and hides it if shown, once per drag; a pull down past the top shows it. Each
+     * after [ScriptureBarScrollRule.pushPastEnd] dp of the finger's travel past the edge.
+     */
+    private fun followPushWithBar() {
         val request = onChromeRequest ?: return
-        if (!barScrollRule.hidden) return
-        barScrollRule.reset(at = scrollOffset)
-        request(false)
-        barShownByTouchAt = SystemClock.uptimeMillis()
+        if (!scrolls) return
+        val threshold = ScriptureBarScrollRule.pushPastEnd * density
+        if (pulledUp > threshold && !pushToggledBar) {
+            pushToggledBar = true
+            request(barScrollRule.pushedPastEnd(at = scroll.maxScroll / density.toDouble()))
+        } else if (pulledDown > threshold && barScrollRule.hidden) {
+            barScrollRule.reset(at = 0.0)
+            request(false)
+        }
     }
 
-    /** When a touch near the bottom brought the bar back: the tap that follows the same touch must not hide the bar it showed. */
-    internal var barShownByTouchAt = 0L
+    /** A push past the end has shown or hidden the bar in this drag: the rest of the drag does not do it again. */
+    private var pushToggledBar = false
 
     internal fun reportSwipe(left: Boolean) {
         // A drag that started a selection, or one that moves selection handles, is not a swipe.
@@ -583,7 +611,6 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var touching = false
     private var flinging = false
-    private var lastTouchY = 0f
     private var downX = 0f
     private var downY = 0f
     private var pointers = 0
@@ -626,7 +653,6 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     }
 
     private fun watch(event: MotionEvent) {
-        lastTouchY = event.y
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touching = true
@@ -646,7 +672,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
                 touchBeganWhileScrolling = flinging
                 removeCallbacks(settled)
                 flinging = false
-                if (isInBottomZone(event.y)) showBarAfterEdgeTouch()
+                pushToggledBar = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pointers = max(pointers, event.pointerCount)
@@ -667,8 +693,15 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
                         textView.cancelLongPress()
                     }
                 }
-                if (event.pointerCount == 1 && !dragging && abs(dy) > touchSlop && abs(dy) > abs(dx)) dragging = true
-                if (dragging && event.pointerCount == 1) trackPull(event.y)
+                if (event.pointerCount == 1 && !dragging && abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                    dragging = true
+                    // a drag begun since the text showed hands the bar to the scroll rule
+                    barSettlesForNewText = false
+                }
+                if (dragging && event.pointerCount == 1) {
+                    trackPull(event.y)
+                    followPushWithBar()
+                }
                 if (event.pointerCount == 3) {
                     threeFingerStartY?.let { start -> reportThreeFingerDrag(verticalDistance = centreY(event) - start) }
                 }
@@ -744,14 +777,6 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
 
     /** Starts a new three-finger drag (tests; the touches do this themselves). */
     internal fun resetThreeFingerDrag() { threeFingerDragReported = false }
-
-    /** A pointer (a mouse or a trackpad) moving into the bottom zone brings the bar back, with no touch. */
-    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
-        if ((event.actionMasked == MotionEvent.ACTION_HOVER_ENTER || event.actionMasked == MotionEvent.ACTION_HOVER_MOVE) && isInBottomZone(event.y)) {
-            showBarAfterEdgeTouch()
-        }
-        return super.dispatchHoverEvent(event)
-    }
 
     // MARK: Selection and copy
 
@@ -854,11 +879,10 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     companion object {
         /** How close to the bottom counts as the end, in dp: the last line is in view. */
         const val endSlackDp = 40f
-        /** How far up from the bottom edge a touch brings the bar back, in dp. */
-        const val bottomEdgeZoneDp = 120f
         /** How far beside a character a tap still counts as on it, in dp. */
         const val tapSlackDp = 6f
-        const val tapAfterShowWindow = 1000L
+        /** When a new text's bar is settled, in milliseconds after its layout: at once, and again as it settles (iOS: 0, 0.15, 0.5 s). */
+        val barSettleDelays = longArrayOf(0L, 150L, 500L)
         /** A swipe left or right is at least this far, and more than twice as far sideways as up or down, at any speed. */
         const val swipeDistanceDp = 64f
         const val threeFingerDragDp = 100f

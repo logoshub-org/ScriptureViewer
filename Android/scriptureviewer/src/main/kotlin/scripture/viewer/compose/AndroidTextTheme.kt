@@ -42,12 +42,15 @@ internal class ScriptureTextTheme(theme: ScriptureViewerTheme, density: Float, f
     private val pixelsPerUnit: Double = density.toDouble() * fontScale
     val typeface: Typeface = typeface(named = theme.fontName)
 
-    // Colours: the legacy reader's, as on iOS.
-    val textColor: Int = if (nightMode) Color.WHITE else Color.BLACK
-    val backgroundColor: Int = if (nightMode) Color.BLACK else Color.WHITE
-    val redLetterColor: Int = Color.rgb(0xD0, 0x30, 0x30)
-    val markerColor: Int = Color.rgb(0x80, 0x80, 0x80)
-    val linkColor: Int = Color.rgb(0xFF, 0x00, 0xFF)
+    // Colours: the legacy reader's, as on iOS; by day the page's own (0.2.10: white, sepia or grey, the contract's `#RRGGBB`, so the
+    // two platforms draw the same page; white's are the legacy ones). Night mode keeps white on black, and the legacy marks, whatever
+    // the page.
+    private val page = theme.page
+    val textColor: Int = if (nightMode) Color.WHITE else Color.parseColor(page.textHex)
+    val backgroundColor: Int = if (nightMode) Color.BLACK else Color.parseColor(page.backgroundHex)
+    val redLetterColor: Int = if (nightMode) Color.rgb(0xD0, 0x30, 0x30) else Color.parseColor(page.redLetterHex)
+    val markerColor: Int = if (nightMode) Color.rgb(0x80, 0x80, 0x80) else Color.parseColor(page.markerHex)
+    val linkColor: Int = if (nightMode) Color.rgb(0xFF, 0x00, 0xFF) else Color.parseColor(page.linkHex)
 
     fun color(role: ScriptureStyleSheet.ColorRole): Int = when (role) {
         ScriptureStyleSheet.ColorRole.text -> textColor

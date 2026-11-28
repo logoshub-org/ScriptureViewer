@@ -13,7 +13,7 @@ import Observation
 // written once. The reader draws and scrolls text and reports; it opens no screen, resolves no lookup and keeps no preference.
 
 /// How the text looks. A value, not a platform theme: each platform turns it into its own fonts and colours.
-/// The page the text is on by day (0.2.8): white, sepia (a light brown) or grey. Night mode keeps its black page whatever is chosen. Each
+/// The page the text is on by day (0.2.8 on iOS, 0.2.10 on Android): white, sepia (a light brown) or grey. Night mode keeps its black page whatever is chosen. Each
 /// page has its own text colour, and on sepia and grey the red letters, the markers and the links are a shade deeper, so that each reads
 /// at least as well as it does on white. Colours are `#RRGGBB`, the same on every platform.
 public enum ScriptureViewerPage: String, Sendable, CaseIterable {
@@ -183,7 +183,7 @@ public struct ScriptureViewerEvents: Sendable {
 
     /// Asked, not told: whether the bars may be sent away by a tap on the text (the host has bars, none is hidden for another reason such as full
     /// screen or an open pane). Without an answer the viewer never hides the bars by a tap; it still follows the scroll rule. The iOS viewer
-    /// no longer asks (0.2.8): its bars follow the scroll and a push past the end, not a tap. The Android viewer still asks.
+    /// no longer asks (0.2.8): its bars follow the scroll and a push past the end, not a tap. The Android viewer no longer asks either (0.2.10).
     public var canHideChrome: (@MainActor @Sendable () -> Bool)?
     /// The selection menu's Share was chosen: the text as the reader copies it. Without this the viewer shows its platform's own share sheet.
     public var onShare: (@MainActor @Sendable (_ text: String) -> Void)?

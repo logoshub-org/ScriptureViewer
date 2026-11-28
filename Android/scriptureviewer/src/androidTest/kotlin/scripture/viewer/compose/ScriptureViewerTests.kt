@@ -60,6 +60,7 @@ import scripture.text.ScriptureViewerConfiguration
 import scripture.text.ScriptureViewerController
 import scripture.text.ScriptureViewerEvents
 import scripture.text.ScriptureViewerGesture
+import scripture.text.ScriptureViewerPage
 import scripture.text.ScriptureViewerPull
 import scripture.text.ScriptureViewerTheme
 import scripture.text.TapKind
@@ -599,7 +600,7 @@ class ScriptureViewerTests {
         node.performTouchInput { swipe(Offset(centerX, height * 0.3f), Offset(centerX, height * 0.6f), 300) }
         compose.waitUntil(10_000) { host.chrome.last() == ScriptureViewerChromeRequest.show }
 
-        // A tap on the text sends them away when the host allows it, and the next brings them back. (On a word: a word with
+        // A tap on the text leaves them as they are, even when the host would allow them to go (0.2.10). (On a word: a word with
         // lexical data is reported as a tap and still counts as plain text.)
         waitForRest(view)
         host.mayHideChrome = true
@@ -607,13 +608,79 @@ class ScriptureViewerTests {
         host.controller.scroll(toVerse = 1)
         val onWord = pointOfCharacter(view, psalm.text.indexOf("undefiled") + 4)
         node.performTouchInput { click(onWord) }
-        compose.waitUntil(10_000) { host.chrome.size == requests + 1 }
-        assertEquals(ScriptureViewerChromeRequest.hide, host.chrome.last())
+        compose.waitUntil(10_000) { host.gestures.contains(ScriptureViewerGesture.plainTap) }
         Thread.sleep(400)
-        node.performTouchInput { click(onWord) }
-        compose.waitUntil(10_000) { host.chrome.size == requests + 2 }
-        assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
+        assertEquals(requests, host.chrome.size)
         assertEquals(TapKind.word, host.taps.last().kind)
+    }
+
+    @Test
+    fun aPushOnATextTooShortToScrollShowsOrHidesTheBarOncePerDrag() {
+        val host = Host()
+        host.text = ScriptureText(text = "A short text.")
+        host.listenForChrome()
+        show(host)
+        val node = compose.onNodeWithTag("viewer")
+        // a push up: the text cannot move, so it is a push past its end; the bar goes, once, however far the finger travels
+        node.performTouchInput { swipe(Offset(centerX, height * 0.8f), Offset(centerX, height * 0.2f), 400) }
+        compose.waitUntil(10_000) { host.chrome.isNotEmpty() }
+        Thread.sleep(300)
+        assertEquals(listOf(ScriptureViewerChromeRequest.hide), host.chrome)
+        // the next push brings it back
+        node.performTouchInput { swipe(Offset(centerX, height * 0.8f), Offset(centerX, height * 0.2f), 400) }
+        compose.waitUntil(10_000) { host.chrome.size == 2 }
+        assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
+    }
+
+    @Test
+    fun aPullDownAtTheTopShowsTheBar() {
+        val host = showPsalm { listenForChrome() }
+        val node = compose.onNodeWithTag("viewer")
+        node.performTouchInput { swipe(Offset(centerX, height * 0.6f), Offset(centerX, height * 0.2f), 300) }
+        compose.waitUntil(10_000) { host.chrome.lastOrNull() == ScriptureViewerChromeRequest.hide }
+        waitForRest(viewer())
+        // back at the top by the host (no scroll by the reader), the bar still away: a pull down brings it
+        host.controller.scroll(toOffset = 0.0)
+        val requests = host.chrome.size
+        node.performTouchInput { swipe(Offset(centerX, height * 0.3f), Offset(centerX, height * 0.8f), 400) }
+        compose.waitUntil(10_000) { host.chrome.size > requests }
+        assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
+    }
+
+    @Test
+    fun aNewTextSettlesTheBarAndTheFirstLeavesIt() {
+        val host = Host()
+        host.text = psalm
+        host.listenForChrome()
+        show(host)
+        // the first text leaves the bar
+        Thread.sleep(800)
+        assertEquals(emptyList<ScriptureViewerChromeRequest>(), host.chrome)
+        // a short text in its place: the bar is there
+        onMain { host.text = ScriptureText(text = "Another entry.") }
+        compose.waitUntil(10_000) { host.chrome.isNotEmpty() }
+        assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
+        // a long one: it goes
+        onMain { host.text = psalmWithMarkers }
+        compose.waitUntil(10_000) { host.chrome.lastOrNull() == ScriptureViewerChromeRequest.hide }
+        Thread.sleep(800)
+        assertEquals(ScriptureViewerChromeRequest.hide, host.chrome.last())
+    }
+
+    @Test
+    fun aSepiaPageHasItsOwnColoursAndNightModeKeepsBlack() {
+        val host = showPsalm { theme = ScriptureViewerTheme(page = ScriptureViewerPage.sepia) }
+        val view = viewer()
+        onMain {
+            assertEquals(android.graphics.Color.parseColor("#F4ECD8"), (view.background as android.graphics.drawable.ColorDrawable).color)
+            assertEquals(android.graphics.Color.parseColor("#5B4636"), view.textView.currentTextColor)
+        }
+        onMain { host.theme = ScriptureViewerTheme(nightMode = true, page = ScriptureViewerPage.sepia) }
+        compose.waitForIdle()
+        onMain {
+            assertEquals(android.graphics.Color.BLACK, (view.background as android.graphics.drawable.ColorDrawable).color)
+            assertEquals(android.graphics.Color.WHITE, view.textView.currentTextColor)
+        }
     }
 
     @Test
