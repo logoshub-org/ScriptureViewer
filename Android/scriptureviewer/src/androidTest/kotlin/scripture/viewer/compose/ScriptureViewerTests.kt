@@ -565,6 +565,39 @@ class ScriptureViewerTests {
         assertEquals(listOf("Psalms 119:1–1 (KJV)\nundefiled"), shared)
     }
 
+    @Test
+    fun aHostWithItsOwnSelectionMenuIsToldAndThePlatformsMenuStaysEmpty() {
+        val asked = ArrayList<ScriptureSelection>()
+        val host = showPsalm {
+            configuration = ScriptureViewerConfiguration(hostSelectionMenu = true)
+            events.onSelectionMenu = { asked.add(it) }
+        }
+        val view = viewer()
+        ensureWindowFocus()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val onWord = pointOfCharacter(view, psalm.text.indexOf("undefiled") + 4)
+        val onScreen = onMain { IntArray(2).also { view.getLocationOnScreen(it) } }
+        val x = onScreen[0] + onWord.x.roundToInt()
+        val y = onScreen[1] + onWord.y.roundToInt()
+        device.swipe(x, y, x, y, 200)
+        compose.waitUntil(10_000) { asked.isNotEmpty() }
+        val selection = asked.last()
+        assertEquals("undefiled", psalm.text.substring(selection.start, selection.start + selection.length))
+        assertEquals(1..1, selection.verses)
+        // where it is, for the host's menu: on the word's line, in the window
+        onMain {
+            val frame = host.controller.frameOfSelection()!!
+            val origin = IntArray(2).also { view.getLocationInWindow(it) }
+            assertTrue("frame $frame", frame.top >= origin[1] && frame.bottom > frame.top && frame.right > frame.left)
+        }
+        // the platform's menu has nothing in it: no Copy, and none of the smart selection's items
+        Thread.sleep(1500)
+        assertTrue("on screen: ${labelsOnScreen(device)}", device.findObject(By.text("Copy")) == null)
+        // on the main thread: the handles are windows of their own, which only it may take down
+        onMain { host.controller.clearSelection() }
+        onMain { assertNull(host.controller.frameOfSelection()) }
+    }
+
     // MARK: Scrolling by hand, the bars and the end
 
     @Test

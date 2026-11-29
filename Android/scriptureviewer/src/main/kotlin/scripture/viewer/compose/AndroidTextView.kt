@@ -68,6 +68,10 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     /** Items the host adds to the selection menu, and the choice of one with the selection it was chosen on. */
     var menuItems: List<ScriptureMenuItem> = emptyList()
     var onMenuItem: ((String, Int, Int) -> Unit)? = null
+    /** The host shows its own menu for a selection (0.2.11, as iOS since 0.2.7): the platform's stays empty, and [onSelectionMenu] says
+     *  when it would have shown, with the selection's start and length in UTF-16 units. */
+    var hostSelectionMenu = false
+    var onSelectionMenu: ((Int, Int) -> Unit)? = null
     /** The scroll rule's wish for the host's bars (true: hide). When set, the view follows the rule; the host decides. */
     var onChromeRequest: ((Boolean) -> Unit)? = null
     /** No longer asked (0.2.10: a tap leaves the bars); kept so hosts that set it still build. */
@@ -288,6 +292,24 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         val range = scripture.verseRange(containing = verse) ?: return null
         val line = layout.getLineForOffset(range.start.coerceIn(0, layout.text.length))
         return textView.totalPaddingTop + layout.getLineTop(line) + (metricsSpan?.spaceAbove(layout.getLineStart(line)) ?: 0)
+    }
+
+    /** Where the selection is, in the window's coordinates (for the host's own menu, 0.2.11): from the left of its first character to the
+     *  right of the text, from the top of its first line to the bottom of its last; null when nothing is selected. */
+    fun frameOfSelection(): Rect? {
+        val layout = textView.layout ?: return null
+        val (start, length) = selectedRange
+        if (length <= 0) return null
+        val end = (start + length).coerceAtMost(layout.text.length)
+        val first = layout.getLineForOffset(start)
+        val last = layout.getLineForOffset(max(end - 1, start))
+        val origin = IntArray(2)
+        textView.getLocationInWindow(origin)
+        val left = origin[0] + textView.totalPaddingLeft
+        val top = origin[1] + textView.totalPaddingTop
+        val x = if (first == last) min(layout.getPrimaryHorizontal(start), layout.getPrimaryHorizontal(end)) else layout.getLineLeft(first)
+        val right = if (first == last) max(layout.getPrimaryHorizontal(start), layout.getPrimaryHorizontal(end)) else layout.width.toFloat()
+        return Rect(left + x.toInt(), top + layout.getLineTop(first), left + right.toInt(), top + layout.getLineBottom(last))
     }
 
     /** Where a verse's first line is, in the window's coordinates (for a menu that comes from the verse), or null. */
@@ -844,10 +866,17 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** The selection menu: the host's items first, then the system's. Copy and Share take the text from the model (see `ReaderTextView`). */
+    /** The selection menu: the host's items first, then the system's. Copy and Share take the text from the model (see `ReaderTextView`).
+     *  When the host shows its own menu, the system's is left empty (an empty floating toolbar is not shown) and the host is told. */
     private inner class SelectionMenu : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
             actionMode = mode
+            if (hostSelectionMenu) {
+                menu.clear()
+                val (start, length) = selectedRange
+                if (length > 0) onSelectionMenu?.invoke(start, length)
+                return true
+            }
             menuItems.forEachIndexed { index, item ->
                 // Before the system's own (Copy, Share, Select all), in the host's order: the toolbar puts items that must show first.
                 menu.add(hostMenuGroup, hostMenuFirstId + index, 0, item.title).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
@@ -855,7 +884,12 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
             return true
         }
 
-        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+        // the system adds its smart-selection items later (Define, Translate) and asks again: they go too when the host has the menu
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+            if (!hostSelectionMenu) return false
+            menu.clear()
+            return true
+        }
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             if (item.groupId != hostMenuGroup) return false

@@ -117,7 +117,7 @@ public struct ScriptureViewerConfiguration: Equatable, Sendable {
     /// Report `dragEnded` when the reader lets go of a drag that did not pull past an end (Automatic Fullscreen goes fullscreen on it).
     public var reportsDragEnd: Bool
     /// The host shows its own menu for a selection: the platform's selection menu (and `menuItems` in it) is not shown, and
-    /// `onSelectionMenu` is sent when it would have been. iOS only so far; Android keeps its own menu.
+    /// `onSelectionMenu` is sent when it would have been. iOS from 0.2.7, Android from 0.2.11.
     public var hostSelectionMenu: Bool
 
     public init(topInset: Double = 0, bottomInset: Double = 0, scrolls: Bool = true, pullChangesChapter: Bool = false,
@@ -178,7 +178,8 @@ public struct ScriptureViewerEvents: Sendable {
     /// A menu item of the configuration was chosen, with the selection it was chosen on.
     public var onMenuItem: (@MainActor @Sendable (_ id: String, _ selection: ScriptureSelection) -> Void)?
     /// The platform would show its selection menu now (the reader has finished selecting), and the configuration's `hostSelectionMenu`
-    /// asks the host to show its own: the selection it is for. On iOS the controller's `frameOfSelection()` says where it is.
+    /// asks the host to show its own: the selection it is for. The controller's `frameOfSelection()` says where it is (on Android, the Compose
+    /// package's extension, 0.2.11).
     public var onSelectionMenu: (@MainActor @Sendable (_ selection: ScriptureSelection) -> Void)?
 
     /// Asked, not told: whether the bars may be sent away by a tap on the text (the host has bars, none is hidden for another reason such as full

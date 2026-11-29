@@ -64,6 +64,10 @@ fun ScriptureViewer(
  */
 fun ScriptureViewerController.frameOfVerse(verse: Int): Rect? = (driver as? ScriptureViewerBridge)?.view?.frameOfVerse(verse)
 
+/** Where the selection is on screen, in the window's coordinates and in pixels, for the host's own menu (`hostSelectionMenu`, 0.2.11, as
+ *  iOS's `frameOfSelection()`). Null when nothing is selected. */
+fun ScriptureViewerController.frameOfSelection(): Rect? = (driver as? ScriptureViewerBridge)?.view?.frameOfSelection()
+
 /** Turns the text view's reports into the contract's events, and the controller's commands into the text view's calls. */
 internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureViewerDriver {
 
@@ -87,6 +91,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
             events.onSelectionChange?.invoke(selection)
         }
         view.onMenuItem = { id, start, length -> view.selection(start, length)?.let { selection -> events.onMenuItem?.invoke(id, selection) } }
+        view.onSelectionMenu = { start, length -> view.selection(start, length)?.let { selection -> events.onSelectionMenu?.invoke(selection) } }
         view.copyReference = { first, last -> if (first <= last) events.referenceLine?.invoke(first..last) else null }
         view.onScrolled = { offset ->
             controller?.let { it.update(scrollOffset = offset, verse = view.currentVerse, atEnd = it.isAtEnd) }
@@ -111,6 +116,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
 
         view.pullChangesChapter = configuration.pullChangesChapter
         view.menuItems = kotlinList(configuration.menuItems)
+        view.hostSelectionMenu = configuration.hostSelectionMenu
         view.reportsDragEnd = configuration.reportsDragEnd
         view.onChromeRequest = events.onChromeRequest?.let { request ->
             { hide -> request(if (hide) ScriptureViewerChromeRequest.hide else ScriptureViewerChromeRequest.show) }
