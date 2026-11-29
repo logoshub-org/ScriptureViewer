@@ -10,11 +10,14 @@ import Foundation
 /// When scrolling should hide the host's bar (the app's icon bar) and when it should bring it back (plan D107): down hides it, up shows it,
 /// each after a few dozen points so a wobble does nothing; a push past the end of the text (or on a text too short to scroll) shows or
 /// hides it (`pushedPastEnd`, 0.2.8). The top of the text no longer shows it of itself (0.2.9): a long text starts with the bar away
-/// (`forceHidden`), and scrolling back up to the top brings it as any scroll up does. A plain value
+/// (`forceHidden`), and scrolling back up to the top brings it as any scroll up does. A host may ask that scrolling up leave the bar away
+/// (`showsOnScrollUp` false, 0.2.12): only a push past the end, a pull at the top or the host itself (`reset`) then brings it. A plain value
 /// so the rule is tested without a scroll view, and so each platform's viewer applies the same one (plan D165).
 public struct ScriptureBarScrollRule: Equatable {
     /// How far the text must move one way, in points, before the bar follows.
     public var threshold: Double = 40
+    /// Whether scrolling up shows a hidden bar. Off, the host brings the bar back in its own way (a grab handle) and says so with `reset`.
+    public var showsOnScrollUp = true
     public private(set) var hidden = false
     private var anchor: Double = 0
 
@@ -28,9 +31,11 @@ public struct ScriptureBarScrollRule: Equatable {
         } else if !hidden {
             anchor = min(anchor, offset)
             if offset - anchor > threshold { hidden = true; anchor = offset }
-        } else {
+        } else if showsOnScrollUp {
             anchor = max(anchor, offset)
             if anchor - offset > threshold { hidden = false; anchor = offset }
+        } else {
+            anchor = offset
         }
         return hidden == before ? nil : hidden
     }
@@ -58,7 +63,8 @@ public struct ScriptureBarScrollRule: Equatable {
         anchor = offset
     }
 
-    public init(threshold: Double = 40) {
+    public init(threshold: Double = 40, showsOnScrollUp: Bool = true) {
         self.threshold = threshold
+        self.showsOnScrollUp = showsOnScrollUp
     }
 }

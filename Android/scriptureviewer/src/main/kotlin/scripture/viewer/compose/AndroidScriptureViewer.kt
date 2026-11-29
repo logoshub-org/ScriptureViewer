@@ -118,6 +118,8 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
         view.menuItems = kotlinList(configuration.menuItems)
         view.hostSelectionMenu = configuration.hostSelectionMenu
         view.reportsDragEnd = configuration.reportsDragEnd
+        view.barShowsOnScrollUp = configuration.barShowsOnScrollUp
+        view.barFollowsPushPastEnd = configuration.barFollowsPushPastEnd
         view.onChromeRequest = events.onChromeRequest?.let { request ->
             { hide -> request(if (hide) ScriptureViewerChromeRequest.hide else ScriptureViewerChromeRequest.show) }
         }
@@ -176,4 +178,5 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
     override fun focus(verse: Int) = view.focusVerse(verse)
     override fun clearFocus() = view.clearVerseFocus()
     override fun clearSelection() = view.clearSelection()
+    override fun barWasShown() = view.barWasShown()
 }

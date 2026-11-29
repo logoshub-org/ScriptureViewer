@@ -83,4 +83,21 @@ struct ScriptureBarScrollRuleTests {
         #expect(rule.update(offset: 5, maxOffset: 2000) == nil)
         #expect(rule.update(offset: 30, maxOffset: 2000) == true)
     }
+
+    /// A host that brings the bar back in its own way (0.2.12): scrolling up leaves it away; a push past the end brings it, and the
+    /// host showing it (`reset`) lets scrolling down hide it again.
+    @Test func withoutScrollUpOnlyAPushOrTheHostBringsTheBarBack() {
+        var rule = ScriptureBarScrollRule(showsOnScrollUp: false)
+        #expect(rule.update(offset: 100, maxOffset: 2000) == true, "scrolling down hides, as before")
+        #expect(rule.update(offset: 600, maxOffset: 2000) == nil)
+        #expect(rule.update(offset: 100, maxOffset: 2000) == nil, "a long scroll up leaves it away")
+        #expect(rule.update(offset: 0, maxOffset: 2000) == nil, "and so does the top")
+        #expect(rule.pushedPastEnd(at: 2000) == false, "a push past the end brings it")
+        #expect(rule.update(offset: 2000 - 30, maxOffset: 2000) == nil)
+        #expect(rule.update(offset: 1500, maxOffset: 2000) == nil, "shown: scrolling up keeps it")
+        #expect(rule.update(offset: 1600, maxOffset: 2000) == true, "and scrolling down hides it again")
+        rule.reset(at: 1600)
+        #expect(!rule.hidden, "the host showed it")
+        #expect(rule.update(offset: 1700, maxOffset: 2000) == true, "scrolling down from there hides it")
+    }
 }

@@ -89,6 +89,56 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 		XCTAssertEqual(requests, [true, false, true], "reading on down hides it")
 	}
 
+	/// A host that brings the bar back by itself (0.2.12, `barShowsOnScrollUp` off): scrolling up leaves it away, a push past the
+	/// end brings it; once the host has shown it (`barWasShown`), scrolling down sends it away again.
+	func testWithoutScrollUpTheBarStaysAwayUntilAPushOrTheHostBringsIt() {
+		let view = makeView()
+		var requests: [Bool] = []
+		view.onChromeRequest = { requests.append($0) }
+		view.hidesTabBarOnScroll = true
+		view.barShowsOnScrollUp = false
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: 300, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: 100, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true], "down hides it; up leaves it away")
+		view.followScrollWithBar(offset: 1000, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: 1050, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false], "a push past the end brings it")
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: 900, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: 950, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false, true], "and down hides it again")
+		view.barWasShown()
+		XCTAssertFalse(view.barHidden, "the host showed it")
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: 400, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: 500, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false, true, true], "scrolling down after the host showed it hides it")
+	}
+
+	/// A host that turns the push past the end off (0.2.12, `barFollowsPushPastEnd`): the push neither shows nor hides the bar;
+	/// scrolling down still hides it, and a pull at the top still brings it.
+	func testWithThePushOffAPushPastTheEndLeavesTheBar() {
+		let view = makeView()
+		var requests: [Bool] = []
+		view.onChromeRequest = { requests.append($0) }
+		view.hidesTabBarOnScroll = true
+		view.barFollowsPushPastEnd = false
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: 1000, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: 1100, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true], "scrolling down hid it; the push past the end leaves it away")
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: -60, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false], "a pull at the top brings it")
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: 1000, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: 1100, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false, true], "scrolling down to the end hides it; the push leaves it away")
+		for offset in stride(from: 1090.0, through: 1000, by: -10) { view.followScrollWithBar(offset: offset, maxOffset: 1000, tracking: false) }
+		XCTAssertEqual(requests, [true, false, true], "and the spring back leaves it too")
+	}
+
 	/// A new text settles the host's bar (0.2.9): away for a text longer than the screen, there for one that fits; not once the
 	/// reader has started to scroll it.
 	func testANewTextHidesTheBarWhenItIsLongerThanTheScreenAndShowsItWhenItFits() {

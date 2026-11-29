@@ -119,9 +119,16 @@ public struct ScriptureViewerConfiguration: Equatable, Sendable {
     /// The host shows its own menu for a selection: the platform's selection menu (and `menuItems` in it) is not shown, and
     /// `onSelectionMenu` is sent when it would have been. iOS from 0.2.7, Android from 0.2.11.
     public var hostSelectionMenu: Bool
+    /// Scrolling up asks for the host's hidden bars back (`onChromeRequest`). Off (0.2.12), only a push past the end of the text or a
+    /// pull at its top asks; the host brings the bars back in its own way too (a grab handle) and tells the controller (`barWasShown()`).
+    public var barShowsOnScrollUp: Bool
+    /// A push past the end of the text (on a text too short to scroll, any push up) shows or hides the host's bars. Off (0.2.12), it does
+    /// neither; scrolling and a pull at the top go on as before.
+    public var barFollowsPushPastEnd: Bool
 
     public init(topInset: Double = 0, bottomInset: Double = 0, scrolls: Bool = true, pullChangesChapter: Bool = false,
-                menuItems: [ScriptureMenuItem] = [], reportsDragEnd: Bool = false, hostSelectionMenu: Bool = false) {
+                menuItems: [ScriptureMenuItem] = [], reportsDragEnd: Bool = false, hostSelectionMenu: Bool = false,
+                barShowsOnScrollUp: Bool = true, barFollowsPushPastEnd: Bool = true) {
         self.topInset = topInset
         self.bottomInset = bottomInset
         self.scrolls = scrolls
@@ -129,6 +136,8 @@ public struct ScriptureViewerConfiguration: Equatable, Sendable {
         self.menuItems = menuItems
         self.reportsDragEnd = reportsDragEnd
         self.hostSelectionMenu = hostSelectionMenu
+        self.barShowsOnScrollUp = barShowsOnScrollUp
+        self.barFollowsPushPastEnd = barFollowsPushPastEnd
     }
 }
 
@@ -203,6 +212,8 @@ public protocol ScriptureViewerDriver: AnyObject {
     func focus(verse: Int)
     func clearFocus()
     func clearSelection()
+    /// The host brought its bars back by itself: the scroll rule starts again from here, so scrolling down hides them again.
+    func barWasShown()
 }
 
 /// What the host holds on to: commands for the reader, and what the reader last said, observable by the host's views.
@@ -232,6 +243,9 @@ public final class ScriptureViewerController {
     public func focus(verse: Int) { focusedVerse = verse; send { $0.focus(verse: verse) } }
     public func clearFocus() { focusedVerse = nil; send { $0.clearFocus() } }
     public func clearSelection() { send { $0.clearSelection() } }
+    /// The host brought its bars back by itself (a grab handle, 0.2.12): the viewer counts them as shown, so scrolling down sends them
+    /// away again and a push past the end hides them. Sent at once, not held for a new text (a new text settles the bars anyway).
+    public func barWasShown() { driver?.barWasShown() }
 
     private func send(_ command: @escaping (ScriptureViewerDriver) -> Void) {
         if awaitingText {

@@ -81,6 +81,13 @@ public final class ScriptureTextView: UIView {
 	/// a swipe left or right does that, and the pull fought with the bar hiding at the end of the text.
 	public var pullChangesChapter = true
 	private var barScrollRule = ScriptureBarScrollRule()
+	/// Whether a push past the end shows or hides the bar (`ScriptureViewerConfiguration.barFollowsPushPastEnd`, 0.2.12).
+	package var barFollowsPushPastEnd = true
+	/// Whether scrolling up brings the bar back (`ScriptureViewerConfiguration.barShowsOnScrollUp`, 0.2.12).
+	package var barShowsOnScrollUp: Bool {
+		get { barScrollRule.showsOnScrollUp }
+		set { barScrollRule.showsOnScrollUp = newValue }
+	}
 	/// This drag has pushed past the end and moved the bar: once per drag.
 	private var pushToggledBar = false
 	/// Whether the rule has the bar hidden (tests).
@@ -675,6 +682,12 @@ public final class ScriptureTextView: UIView {
 
 	package func clearSelection() { textView.selectedRange = NSRange(location: 0, length: 0) }
 
+	/// The host brought its bar back by itself (0.2.12): the rule counts it as shown from where the text is.
+	package func barWasShown() {
+		guard barScrollRule.hidden else { return }
+		barScrollRule.reset(at: Double(textView.contentOffset.y + textView.adjustedContentInset.top))
+	}
+
 	/// Scrolls so that `offset` (as `onScroll` reports it) is at the top.
 	package func scroll(toOffset offset: CGFloat, animated: Bool) {
 		measureWholeText()
@@ -871,7 +884,7 @@ extension ScriptureTextView: UITextViewDelegate {
 		}
 		let end = max(maxOffset, 0)
 		if offset > end {
-			if tracking, !pushToggledBar, offset - end > ScriptureBarScrollRule.pushPastEnd {
+			if barFollowsPushPastEnd, tracking, !pushToggledBar, offset - end > ScriptureBarScrollRule.pushPastEnd {
 				pushToggledBar = true
 				onChromeRequest(barScrollRule.pushedPastEnd(at: end))
 			}

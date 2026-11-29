@@ -116,6 +116,17 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     private var theme: ScriptureTextTheme? = null
     private var metricsSpan: ParagraphMetricsSpan? = null
     private var barScrollRule = ScriptureBarScrollRule()
+    /** Whether a push past the end shows or hides the bar (`ScriptureViewerConfiguration.barFollowsPushPastEnd`, 0.2.12). */
+    var barFollowsPushPastEnd = true
+    /** Whether scrolling up brings the bar back (`ScriptureViewerConfiguration.barShowsOnScrollUp`, 0.2.12). */
+    var barShowsOnScrollUp: Boolean
+        get() = barScrollRule.showsOnScrollUp
+        set(value) { barScrollRule.showsOnScrollUp = value }
+
+    /** The host brought its bar back by itself (0.2.12): the rule counts it as shown from where the text is. */
+    fun barWasShown() {
+        if (barScrollRule.hidden) barScrollRule.reset(at = scrollOffset)
+    }
     private var lastReportedOffset = 0.0
     private var lastLayoutWidth = 0
     /** Commands that need the text laid out (a scroll to a verse sent in the same breath as the text), run after the next layout. */
@@ -610,7 +621,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         val request = onChromeRequest ?: return
         if (!scrolls) return
         val threshold = ScriptureBarScrollRule.pushPastEnd * density
-        if (pulledUp > threshold && !pushToggledBar) {
+        if (barFollowsPushPastEnd && pulledUp > threshold && !pushToggledBar) {
             pushToggledBar = true
             request(barScrollRule.pushedPastEnd(at = scroll.maxScroll / density.toDouble()))
         } else if (pulledDown > threshold && barScrollRule.hidden) {

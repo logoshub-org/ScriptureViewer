@@ -18,6 +18,7 @@ struct ScriptureViewerContractTests {
         func focus(verse: Int) { calls.append("focus \(verse)") }
         func clearFocus() { calls.append("clearFocus") }
         func clearSelection() { calls.append("clearSelection") }
+        func barWasShown() { calls.append("barWasShown") }
     }
 
     @Test func theControllerForwardsItsCommandsToThePlatformView() {
@@ -30,6 +31,17 @@ struct ScriptureViewerContractTests {
         controller.clearFocus()
         controller.clearSelection()
         #expect(driver.calls == ["verse 105 false", "offset 120.5 true", "focus 16", "clearFocus", "clearSelection"])
+    }
+
+    /// The host's own way of bringing the bars back (0.2.12) reaches the view at once, even while a new text is awaited.
+    @Test func theHostShowingTheBarsReachesThePlatformViewAtOnce() {
+        let controller = ScriptureViewerController()
+        let driver = RecordingDriver()
+        controller.driver = driver
+        controller.willShowNewText()
+        controller.barWasShown()
+        #expect(driver.calls == ["barWasShown"])
+        #expect(ScriptureViewerConfiguration().barShowsOnScrollUp, "scrolling up still shows the bars unless the host asks otherwise")
     }
 
     @Test func theControllerKeepsWhatThePlatformViewLastSaid() {

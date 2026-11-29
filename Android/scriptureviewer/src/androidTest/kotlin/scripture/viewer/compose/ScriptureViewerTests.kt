@@ -665,6 +665,20 @@ class ScriptureViewerTests {
         assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
     }
 
+    /** With the push past the end off (0.2.12, `barFollowsPushPastEnd`), a push on a text too short to scroll asks nothing. */
+    @Test
+    fun withThePushOffAPushOnAShortTextLeavesTheBar() {
+        val host = Host()
+        host.text = ScriptureText(text = "A short text.")
+        host.configuration = ScriptureViewerConfiguration(barFollowsPushPastEnd = false)
+        host.listenForChrome()
+        show(host)
+        val node = compose.onNodeWithTag("viewer")
+        node.performTouchInput { swipe(Offset(centerX, height * 0.8f), Offset(centerX, height * 0.2f), 400) }
+        Thread.sleep(800)
+        assertEquals(emptyList<ScriptureViewerChromeRequest>(), host.chrome.toList())
+    }
+
     @Test
     fun aPullDownAtTheTopShowsTheBar() {
         val host = showPsalm { listenForChrome() }
@@ -678,6 +692,30 @@ class ScriptureViewerTests {
         node.performTouchInput { swipe(Offset(centerX, height * 0.3f), Offset(centerX, height * 0.8f), 400) }
         compose.waitUntil(10_000) { host.chrome.size > requests }
         assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
+    }
+
+    /** A host that brings the bar back by itself (0.2.12, `barShowsOnScrollUp` off): scrolling up leaves it away; once the host has
+     *  shown it (`barWasShown`), scrolling down sends it away again. */
+    @Test
+    fun withoutScrollUpTheBarStaysAwayUntilTheHostBringsIt() {
+        val host = showPsalm {
+            listenForChrome()
+            configuration = ScriptureViewerConfiguration(barShowsOnScrollUp = false)
+        }
+        val view = viewer()
+        val node = compose.onNodeWithTag("viewer")
+        node.performTouchInput { swipe(Offset(centerX, height * 0.7f), Offset(centerX, height * 0.2f), 300) }
+        compose.waitUntil(10_000) { host.chrome.isNotEmpty() }
+        assertEquals(ScriptureViewerChromeRequest.hide, host.chrome.first())
+        waitForRest(view)
+        node.performTouchInput { swipe(Offset(centerX, height * 0.3f), Offset(centerX, height * 0.6f), 300) }
+        waitForRest(view)
+        Thread.sleep(300)
+        assertEquals("scrolling up leaves it away", listOf(ScriptureViewerChromeRequest.hide), host.chrome.toList())
+        onMain { host.controller.barWasShown() }
+        node.performTouchInput { swipe(Offset(centerX, height * 0.7f), Offset(centerX, height * 0.2f), 300) }
+        compose.waitUntil(10_000) { host.chrome.size == 2 }
+        assertEquals(ScriptureViewerChromeRequest.hide, host.chrome.last())
     }
 
     @Test

@@ -107,6 +107,8 @@ public struct ScriptureViewer: UIViewRepresentable {
             view.pullChangesChapter = configuration.pullChangesChapter
             view.menuItems = configuration.menuItems
             view.hostsSelectionMenu = configuration.hostSelectionMenu
+            view.barShowsOnScrollUp = configuration.barShowsOnScrollUp
+            view.barFollowsPushPastEnd = configuration.barFollowsPushPastEnd
             view.autoFullscreenMode = configuration.reportsDragEnd
             view.hidesTabBarOnScroll = events.onChromeRequest != nil
             view.onChromeRequest = events.onChromeRequest.map { request in { hide in request(hide ? .hide : .show) } }
@@ -179,6 +181,7 @@ public struct ScriptureViewer: UIViewRepresentable {
         func focus(verse: Int) { view?.focusVerse(verse) }
         func clearFocus() { view?.clearVerseFocus() }
         func clearSelection() { view?.clearSelection() }
+        func barWasShown() { view?.barWasShown() }
     }
 }
 
