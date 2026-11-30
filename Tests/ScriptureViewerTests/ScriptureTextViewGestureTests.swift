@@ -139,6 +139,30 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 		XCTAssertEqual(requests, [true, false, true], "and the spring back leaves it too")
 	}
 
+	/// A pull at the top that toggles the bar (0.2.13): once per drag, its spring back not read as scrolling; after the host sent the
+	/// bar away itself (`barWasHidden`), the next pull brings it.
+	func testAPullAtTheTopTogglesTheBarWhenTheHostAsks() {
+		let view = makeView()
+		var requests: [Bool] = []
+		view.onChromeRequest = { requests.append($0) }
+		view.hidesTabBarOnScroll = true
+		view.barTogglesOnPullAtTop = true
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: -50, maxOffset: 1000, tracking: true)
+		view.followScrollWithBar(offset: -90, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true], "shown: the pull hides it, once in the drag")
+		for offset in stride(from: -80.0, through: 0, by: 10) { view.followScrollWithBar(offset: offset, maxOffset: 1000, tracking: false) }
+		XCTAssertEqual(requests, [true], "the spring back leaves it")
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: -60, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false], "the next pull shows it")
+		view.barWasHidden()
+		XCTAssertTrue(view.barHidden, "the host sent it away")
+		view.scrollViewWillBeginDragging(view.scrollView)
+		view.followScrollWithBar(offset: -60, maxOffset: 1000, tracking: true)
+		XCTAssertEqual(requests, [true, false, false], "and a pull brings it back")
+	}
+
 	/// A new text settles the host's bar (0.2.9): away for a text longer than the screen, there for one that fits; not once the
 	/// reader has started to scroll it.
 	func testANewTextHidesTheBarWhenItIsLongerThanTheScreenAndShowsItWhenItFits() {

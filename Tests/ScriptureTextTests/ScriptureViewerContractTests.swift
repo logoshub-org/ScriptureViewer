@@ -19,6 +19,7 @@ struct ScriptureViewerContractTests {
         func clearFocus() { calls.append("clearFocus") }
         func clearSelection() { calls.append("clearSelection") }
         func barWasShown() { calls.append("barWasShown") }
+        func barWasHidden() { calls.append("barWasHidden") }
     }
 
     @Test func theControllerForwardsItsCommandsToThePlatformView() {
@@ -40,7 +41,8 @@ struct ScriptureViewerContractTests {
         controller.driver = driver
         controller.willShowNewText()
         controller.barWasShown()
-        #expect(driver.calls == ["barWasShown"])
+        controller.barWasHidden()
+        #expect(driver.calls == ["barWasShown", "barWasHidden"])
         #expect(ScriptureViewerConfiguration().barShowsOnScrollUp, "scrolling up still shows the bars unless the host asks otherwise")
     }
 

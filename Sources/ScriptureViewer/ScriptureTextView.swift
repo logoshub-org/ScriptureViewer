@@ -83,6 +83,8 @@ public final class ScriptureTextView: UIView {
 	private var barScrollRule = ScriptureBarScrollRule()
 	/// Whether a push past the end shows or hides the bar (`ScriptureViewerConfiguration.barFollowsPushPastEnd`, 0.2.12).
 	package var barFollowsPushPastEnd = true
+	/// Whether a pull at the top toggles the bar, or only shows it (`ScriptureViewerConfiguration.barTogglesOnPullAtTop`, 0.2.13).
+	package var barTogglesOnPullAtTop = false
 	/// Whether scrolling up brings the bar back (`ScriptureViewerConfiguration.barShowsOnScrollUp`, 0.2.12).
 	package var barShowsOnScrollUp: Bool {
 		get { barScrollRule.showsOnScrollUp }
@@ -688,6 +690,12 @@ public final class ScriptureTextView: UIView {
 		barScrollRule.reset(at: Double(textView.contentOffset.y + textView.adjustedContentInset.top))
 	}
 
+	/// The host sent its bar away by itself (0.2.13): the rule counts it as hidden from where the text is.
+	package func barWasHidden() {
+		guard !barScrollRule.hidden else { return }
+		barScrollRule.forceHidden(at: Double(textView.contentOffset.y + textView.adjustedContentInset.top))
+	}
+
 	/// Scrolls so that `offset` (as `onScroll` reports it) is at the top.
 	package func scroll(toOffset offset: CGFloat, animated: Bool) {
 		measureWholeText()
@@ -875,8 +883,14 @@ extension ScriptureTextView: UITextViewDelegate {
 		guard let onChromeRequest else { return }
 		// A pull down past the top shows the bar (0.2.9), as a scroll up does; the spring back from it is not scrolling, and fed to
 		// the rule it would read as a scroll down and hide the bar again.
+		// With `barTogglesOnPullAtTop` the pull toggles the bar instead, once per drag, as a push past the end does (0.2.13).
 		if offset < 0 {
-			if tracking, barScrollRule.hidden, -offset > ScriptureBarScrollRule.pushPastEnd {
+			if barTogglesOnPullAtTop {
+				if tracking, !pushToggledBar, -offset > ScriptureBarScrollRule.pushPastEnd {
+					pushToggledBar = true
+					onChromeRequest(barScrollRule.pulledPastTop(at: 0))
+				}
+			} else if tracking, barScrollRule.hidden, -offset > ScriptureBarScrollRule.pushPastEnd {
 				barScrollRule.reset(at: 0)
 				onChromeRequest(false)
 			}

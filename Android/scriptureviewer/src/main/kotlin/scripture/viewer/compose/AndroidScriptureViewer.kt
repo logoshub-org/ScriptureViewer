@@ -120,6 +120,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
         view.reportsDragEnd = configuration.reportsDragEnd
         view.barShowsOnScrollUp = configuration.barShowsOnScrollUp
         view.barFollowsPushPastEnd = configuration.barFollowsPushPastEnd
+        view.barTogglesOnPullAtTop = configuration.barTogglesOnPullAtTop
         view.onChromeRequest = events.onChromeRequest?.let { request ->
             { hide -> request(if (hide) ScriptureViewerChromeRequest.hide else ScriptureViewerChromeRequest.show) }
         }
@@ -179,4 +180,5 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
     override fun clearFocus() = view.clearVerseFocus()
     override fun clearSelection() = view.clearSelection()
     override fun barWasShown() = view.barWasShown()
+    override fun barWasHidden() = view.barWasHidden()
 }

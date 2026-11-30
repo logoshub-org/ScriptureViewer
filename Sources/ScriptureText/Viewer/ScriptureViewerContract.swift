@@ -125,10 +125,13 @@ public struct ScriptureViewerConfiguration: Equatable, Sendable {
     /// A push past the end of the text (on a text too short to scroll, any push up) shows or hides the host's bars. Off (0.2.12), it does
     /// neither; scrolling and a pull at the top go on as before.
     public var barFollowsPushPastEnd: Bool
+    /// A pull down past the top of the text (on a text too short to scroll, any pull down) toggles the host's bars, as a push past the
+    /// end does: shown if hidden, hidden if shown (0.2.13). Off (the default), the pull only shows them.
+    public var barTogglesOnPullAtTop: Bool
 
     public init(topInset: Double = 0, bottomInset: Double = 0, scrolls: Bool = true, pullChangesChapter: Bool = false,
                 menuItems: [ScriptureMenuItem] = [], reportsDragEnd: Bool = false, hostSelectionMenu: Bool = false,
-                barShowsOnScrollUp: Bool = true, barFollowsPushPastEnd: Bool = true) {
+                barShowsOnScrollUp: Bool = true, barFollowsPushPastEnd: Bool = true, barTogglesOnPullAtTop: Bool = false) {
         self.topInset = topInset
         self.bottomInset = bottomInset
         self.scrolls = scrolls
@@ -138,6 +141,7 @@ public struct ScriptureViewerConfiguration: Equatable, Sendable {
         self.hostSelectionMenu = hostSelectionMenu
         self.barShowsOnScrollUp = barShowsOnScrollUp
         self.barFollowsPushPastEnd = barFollowsPushPastEnd
+        self.barTogglesOnPullAtTop = barTogglesOnPullAtTop
     }
 }
 
@@ -214,6 +218,8 @@ public protocol ScriptureViewerDriver: AnyObject {
     func clearSelection()
     /// The host brought its bars back by itself: the scroll rule starts again from here, so scrolling down hides them again.
     func barWasShown()
+    /// The host sent its bars away by itself: the scroll rule counts them as hidden, so a push or a pull brings them back.
+    func barWasHidden()
 }
 
 /// What the host holds on to: commands for the reader, and what the reader last said, observable by the host's views.
@@ -246,6 +252,9 @@ public final class ScriptureViewerController {
     /// The host brought its bars back by itself (a grab handle, 0.2.12): the viewer counts them as shown, so scrolling down sends them
     /// away again and a push past the end hides them. Sent at once, not held for a new text (a new text settles the bars anyway).
     public func barWasShown() { driver?.barWasShown() }
+    /// The host sent its bars away by itself (the book navigator opened, 0.2.13): the viewer counts them as hidden, so the next push past
+    /// the end or pull at the top brings them back. Sent at once, as `barWasShown()`.
+    public func barWasHidden() { driver?.barWasHidden() }
 
     private func send(_ command: @escaping (ScriptureViewerDriver) -> Void) {
         if awaitingText {

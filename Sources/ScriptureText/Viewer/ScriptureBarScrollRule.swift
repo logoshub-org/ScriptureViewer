@@ -51,13 +51,21 @@ public struct ScriptureBarScrollRule: Equatable {
         return hidden
     }
 
+    /// The reader pulled down past the top of the text (on a text too short to scroll, any pull down), where the host has the pull
+    /// toggle the bar (0.2.13): shown if it was hidden, hidden if it was shown. Returns whether the bar is now hidden.
+    public mutating func pulledPastTop(at offset: Double) -> Bool {
+        hidden = !hidden
+        anchor = offset
+        return hidden
+    }
+
     /// The bar was shown by something else: start again from here.
     public mutating func reset(at offset: Double) {
         hidden = false
         anchor = offset
     }
 
-    /// The bar was hidden by something else (a tap on the text): scrolling up from here brings it back.
+    /// The bar was hidden by something else (a new long text, the host's own reason): scrolling up from here brings it back.
     public mutating func forceHidden(at offset: Double) {
         hidden = true
         anchor = offset

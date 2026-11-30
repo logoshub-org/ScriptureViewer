@@ -118,6 +118,8 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     private var barScrollRule = ScriptureBarScrollRule()
     /** Whether a push past the end shows or hides the bar (`ScriptureViewerConfiguration.barFollowsPushPastEnd`, 0.2.12). */
     var barFollowsPushPastEnd = true
+    /** Whether a pull at the top toggles the bar, or only shows it (`ScriptureViewerConfiguration.barTogglesOnPullAtTop`, 0.2.13). */
+    var barTogglesOnPullAtTop = false
     /** Whether scrolling up brings the bar back (`ScriptureViewerConfiguration.barShowsOnScrollUp`, 0.2.12). */
     var barShowsOnScrollUp: Boolean
         get() = barScrollRule.showsOnScrollUp
@@ -126,6 +128,11 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     /** The host brought its bar back by itself (0.2.12): the rule counts it as shown from where the text is. */
     fun barWasShown() {
         if (barScrollRule.hidden) barScrollRule.reset(at = scrollOffset)
+    }
+
+    /** The host sent its bar away by itself (0.2.13): the rule counts it as hidden from where the text is. */
+    fun barWasHidden() {
+        if (!barScrollRule.hidden) barScrollRule.forceHidden(at = scrollOffset)
     }
     private var lastReportedOffset = 0.0
     private var lastLayoutWidth = 0
@@ -624,7 +631,11 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         if (barFollowsPushPastEnd && pulledUp > threshold && !pushToggledBar) {
             pushToggledBar = true
             request(barScrollRule.pushedPastEnd(at = scroll.maxScroll / density.toDouble()))
-        } else if (pulledDown > threshold && barScrollRule.hidden) {
+        } else if (barTogglesOnPullAtTop && pulledDown > threshold && !pushToggledBar) {
+            // the pull toggles the bar, once per drag, as the push does (0.2.13)
+            pushToggledBar = true
+            request(barScrollRule.pulledPastTop(at = 0.0))
+        } else if (!barTogglesOnPullAtTop && pulledDown > threshold && barScrollRule.hidden) {
             barScrollRule.reset(at = 0.0)
             request(false)
         }

@@ -100,4 +100,12 @@ struct ScriptureBarScrollRuleTests {
         #expect(!rule.hidden, "the host showed it")
         #expect(rule.update(offset: 1700, maxOffset: 2000) == true, "scrolling down from there hides it")
     }
+
+    /// A pull at the top that toggles the bar (0.2.13), as the push past the end does.
+    @Test func aPullPastTheTopTogglesTheBar() {
+        var rule = ScriptureBarScrollRule(showsOnScrollUp: false)
+        #expect(rule.pulledPastTop(at: 0) == true, "shown: the pull hides it")
+        #expect(rule.pulledPastTop(at: 0) == false, "hidden: the pull shows it")
+        #expect(rule.update(offset: 60, maxOffset: 2000) == true, "and scrolling down hides it again")
+    }
 }

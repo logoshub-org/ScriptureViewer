@@ -679,6 +679,24 @@ class ScriptureViewerTests {
         assertEquals(emptyList<ScriptureViewerChromeRequest>(), host.chrome.toList())
     }
 
+    /** A pull at the top that toggles the bar (0.2.13): on a text too short to scroll, a pull down hides it and the next shows it. */
+    @Test
+    fun aPullAtTheTopTogglesTheBarWhenTheHostAsks() {
+        val host = Host()
+        host.text = ScriptureText(text = "A short text.")
+        host.configuration = ScriptureViewerConfiguration(barTogglesOnPullAtTop = true)
+        host.listenForChrome()
+        show(host)
+        val node = compose.onNodeWithTag("viewer")
+        node.performTouchInput { swipe(Offset(centerX, height * 0.2f), Offset(centerX, height * 0.8f), 400) }
+        compose.waitUntil(10_000) { host.chrome.isNotEmpty() }
+        Thread.sleep(300)
+        assertEquals(listOf(ScriptureViewerChromeRequest.hide), host.chrome.toList())
+        node.performTouchInput { swipe(Offset(centerX, height * 0.2f), Offset(centerX, height * 0.8f), 400) }
+        compose.waitUntil(10_000) { host.chrome.size == 2 }
+        assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
+    }
+
     @Test
     fun aPullDownAtTheTopShowsTheBar() {
         val host = showPsalm { listenForChrome() }
