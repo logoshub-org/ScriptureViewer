@@ -13,7 +13,7 @@ You supply the text. ScriptureViewer parses the formats Bible modules use:
   holds them (a Bible engine, files, a server), and the package picks the right parser.
 - **USFM 3 Bibles**: point it at a folder of book files, as published by eBible.org and Paratext.
 
-Versification is built in: Paratext's six standard systems, and a reader for `.vrs` files.
+Versification is built in: Paratext's six standard systems, and a reader for `.vrs` files. A USFM Bible can be searched (`ScriptureTextSearch`): an index of its words and Strong's numbers, built once and kept beside its books.
 
 ## What the viewer gives your app
 

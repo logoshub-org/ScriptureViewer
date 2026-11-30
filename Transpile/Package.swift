@@ -34,5 +34,9 @@ let package = Package(
                                                                  core("ScriptureTextPlain"), core("ScriptureTextVersification"),
                                                                  core("ScriptureTextUSFM"), .product(name: "SkipTest", package: "skip")],
                     resources: [.process("Resources")], plugins: [skipstone]),
+        // A USFM Bible's search index (plan D95).
+        .testTarget(name: "ScriptureTextSearchTests", dependencies: [core("ScriptureText"), core("ScriptureTextUSFM"), core("ScriptureTextSearch"),
+                                                                 .product(name: "SkipTest", package: "skip")],
+                    resources: [.process("Resources")], plugins: [skipstone]),
     ]
 )

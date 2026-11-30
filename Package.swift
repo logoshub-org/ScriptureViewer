@@ -43,6 +43,7 @@ let package = Package(
         // USFM Bibles: a book file's chapters straight to ScriptureText (plan D88, Track V4), and a folder of book
         // files as a `ScriptureBible` (Track V5). Foundation only.
         .library(name: "ScriptureTextUSFM", targets: ["ScriptureTextUSFM"]),
+        .library(name: "ScriptureTextSearch", targets: ["ScriptureTextSearch"]),
     ],
     // Skip (https://skip.dev) transpiles the library targets to Kotlin for Android at build time (plan D158): see the end of this file.
     dependencies: [
@@ -100,6 +101,11 @@ let package = Package(
             dependencies: ["ScriptureText", "ScriptureTextBuilding", "ScriptureTextVersification"]
         ),
         // Test support, not a product: reads the committed test modules (TestModules/) straight from disk.
+        // A Bible's search index (an inverted index of its words and Strong's numbers), and a USFM Bible's (plan D95).
+        .target(
+            name: "ScriptureTextSearch",
+            dependencies: ["ScriptureText", "ScriptureTextUSFM"]
+        ),
         .target(
             name: "ScriptureTextTestSupport",
             dependencies: ["ScriptureText", "ScriptureTextSource"]
@@ -153,6 +159,10 @@ let package = Package(
             name: "ScriptureTextUSFMTests",
             dependencies: ["ScriptureTextUSFM", "ScriptureText", "ScriptureTextOSIS", "ScriptureTextTestSupport",
                            "ScriptureTextVersification"]
+        ),
+        .testTarget(
+            name: "ScriptureTextSearchTests",
+            dependencies: ["ScriptureTextSearch", "ScriptureTextUSFM", "ScriptureText", "ScriptureTextVersification"]
         ),
         // Keeps the package what it claims to be: a small public surface, MPL-2.0 headers, no engine or app names.
         .testTarget(

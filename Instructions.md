@@ -35,6 +35,7 @@ preferences, resolves no lookups and has no dependency on any Bible engine.
 | `ScriptureTextPlain` | Text with no markup. | Foundation |
 | `ScriptureTextUSFM` | USFM 3 Bibles: a folder of book files as a `ScriptureBible`. | Foundation |
 | `ScriptureTextVersification` | Paratext's six standard versifications and a `.vrs` reader. | Foundation |
+| `ScriptureTextSearch` | A Bible's search index: words, phrases, prefixes and Strong's numbers, within a range; built from parsed chapters (`USFMSearch` does a USFM Bible's and keeps it in its folder). | Foundation |
 | `ScriptureTextMarkup` | The XML-shaped tokenizer under the OSIS, TEI and ThML parsers. | Foundation |
 
 Everything but the viewer has no UI framework and builds on any platform Swift runs on. On macOS `ScriptureViewer` is a placeholder that

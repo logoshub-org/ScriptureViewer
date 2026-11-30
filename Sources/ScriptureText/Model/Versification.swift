@@ -94,7 +94,26 @@ public struct Versification: Equatable, Sendable, Codable {
 
     /// The index of the book with this name or OSIS id.
     public func bookIndex(named name: String) -> Int? {
-        books.firstIndex { $0.name == name || $0.osisID == name }
+        if let exact = books.firstIndex(where: { $0.name == name || $0.osisID == name }) { return exact }
+        // a name written another common way: digits for the Roman numerals ("1 Corinthians" for "I Corinthians"), and "Revelation"
+        // for "Revelation of John" (0.2.14)
+        let plain = Self.plainBookName(name)
+        return books.firstIndex { Self.plainBookName($0.name) == plain }
+    }
+
+    /// A book's name with a leading Roman numeral as a digit ("III John" is "3 John") and without " of John" ("Revelation of John" is
+    /// "Revelation"): the way many apps and readers write them.
+    static func plainBookName(_ name: String) -> String {
+        var plain = name
+        if plain.hasPrefix("III ") {
+            plain = "3 " + String(plain.dropFirst(4))
+        } else if plain.hasPrefix("II ") {
+            plain = "2 " + String(plain.dropFirst(3))
+        } else if plain.hasPrefix("I ") {
+            plain = "1 " + String(plain.dropFirst(2))
+        }
+        if plain.hasSuffix(" of John") { plain = String(plain.dropLast(8)) }
+        return plain
     }
 
     /// Whether this system has the verse: its book, its chapter, a verse from 1 to the chapter's last (or 0, a Psalm
