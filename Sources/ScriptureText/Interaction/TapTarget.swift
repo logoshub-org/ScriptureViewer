@@ -20,9 +20,9 @@ public struct TapKind: RawRepresentable, Hashable, Sendable {
     public var rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
 
-    /// A Strong's number; the key is `G3056` or `H07225`.
+    /// A Strong's number; the key is its display form, `G3056` or `H7225`, and `TapTarget.strongs` holds it.
     public static let strongs = TapKind(rawValue: "strongs")
-    /// A morphology code; the key is `scheme:code`, e.g. `robinson:T-NSF`.
+    /// A morphology code; the key is its token, e.g. `robinson:T-NSF`, and `TapTarget.morphology` holds it.
     public static let morph = TapKind(rawValue: "morph")
     /// A footnote; the key is the note's id (see `ScriptureText.notes`).
     public static let footnote = TapKind(rawValue: "footnote")
@@ -34,7 +34,7 @@ public struct TapKind: RawRepresentable, Hashable, Sendable {
     public static let entry = TapKind(rawValue: "entry")
     /// A verse number; the key is the verse.
     public static let verse = TapKind(rawValue: "verse")
-    /// A word with lexical data of its own (`lemma`, `morph` in `attributes`).
+    /// A word with lexical data of its own (`TapTarget.lexicalData`; as text, `lemma` and `morph` in `attributes`).
     public static let word = TapKind(rawValue: "word")
     /// Any other link; the key is the target as written.
     public static let link = TapKind(rawValue: "link")
@@ -68,16 +68,49 @@ public struct TapContext: Equatable, Sendable {
 public struct TapTarget: Equatable, Sendable {
     public var kind: TapKind
     public var key: String
-    /// Everything else the markup said about it: a link's work and entry, a word's lemma and
-    /// morphology.
+    /// Everything else the markup said about it: a link's work and entry, a note's text; for a Strong's number its `language`
+    /// ("Greek", "Hebrew"), for a morphology code its `scheme` and `code`, for a word its `lemma` and `morph` tokens.
     public var attributes: [String: String]
     public var context: TapContext
+    /// The Strong's number of a `.strongs` target.
+    public var strongs: StrongsNumber?
+    /// The morphology code of a `.morph` target.
+    public var morphology: MorphologyCode?
+    /// The lexical data of a `.word` target.
+    public var lexicalData: LexicalData?
 
-    public init(kind: TapKind, key: String, attributes: [String: String] = [:], context: TapContext) {
+    public init(kind: TapKind, key: String, attributes: [String: String] = [:], context: TapContext,
+                strongs: StrongsNumber? = nil, morphology: MorphologyCode? = nil, lexicalData: LexicalData? = nil) {
         self.kind = kind
         self.key = key
         self.attributes = attributes
         self.context = context
+        self.strongs = strongs
+        self.morphology = morphology
+        self.lexicalData = lexicalData
+    }
+
+    /// The target for a tap on a Strong's number.
+    public static func strongs(_ number: StrongsNumber, context: TapContext) -> TapTarget {
+        var attributes: [String: String] = [:]
+        if let language = number.language { attributes["language"] = language == StrongsNumber.Language.hebrew ? "Hebrew" : "Greek" }
+        return TapTarget(kind: TapKind.strongs, key: number.display, attributes: attributes, context: context, strongs: number)
+    }
+
+    /// The target for a tap on a morphology code.
+    public static func morphology(_ code: MorphologyCode, context: TapContext) -> TapTarget {
+        var attributes: [String: String] = ["scheme": code.scheme.name, "code": code.code]
+        if let language = code.language { attributes["language"] = language }
+        return TapTarget(kind: TapKind.morph, key: code.token, attributes: attributes, context: context, morphology: code)
+    }
+
+    /// The target for a tap on a word with lexical data: the key is its first Strong's number, else its first morphology code.
+    public static func word(_ data: LexicalData, context: TapContext) -> TapTarget {
+        var attributes: [String: String] = [:]
+        if let lemma = data.lemmaText { attributes["lemma"] = lemma }
+        if let morph = data.morphText { attributes["morph"] = morph }
+        let key = data.strongs.first?.display ?? data.morphology.first?.token ?? data.unrecognised.first ?? ""
+        return TapTarget(kind: TapKind.word, key: key, attributes: attributes, context: context, lexicalData: data)
     }
 }
 

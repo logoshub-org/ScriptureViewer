@@ -174,15 +174,19 @@ public final class USFMBible: ScriptureBible, @unchecked Sendable {
 
     // MARK: Chapters
 
-    public func chapter(book osisID: String, chapter: Int, display: ScriptureDisplayOptions) -> ScriptureText? {
-        self.chapter(book: osisID, chapter: chapter, options: USFMParser.Options(display: display))
-    }
-
-    /// One chapter with parser options of the caller's choosing.
-    public func chapter(book osisID: String, chapter: Int, options: USFMParser.Options) -> ScriptureText? {
+    /// One chapter, parsed once: `present` it for the reader's options (`presentation(for:)`; plan D269). Nil when the Bible has
+    /// no such book or chapter.
+    public func chapter(book osisID: String, chapter: Int) -> ParsedText? {
         guard let book = book(osisID) else { return nil }
         let identity = PassageIdentity(work: name, versification: versification.name, book: osisID, chapter: chapter)
-        return USFMParser(options: options).parse(book, chapter: chapter, identity: identity)
+        return USFMParser().parse(book, chapter: chapter, identity: identity)
+    }
+
+    /// The reader's preferences as a presentation. USFM has no conf to say which marks a text has, so accents and points are
+    /// taken out as chosen.
+    public func presentation(for display: ScriptureDisplayOptions) -> Presentation {
+        Presentation(display: display, transforms: TextTransforms(greekAccents: display.greekAccents, hebrewPoints: display.hebrewPoints,
+                                                                  hebrewCantillation: display.hebrewCantillation))
     }
 
     /// A book's file, read and indexed; the last few are kept.

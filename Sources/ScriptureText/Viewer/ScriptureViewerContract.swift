@@ -56,10 +56,15 @@ public struct ScriptureViewerTheme: Equatable, Sendable {
     public var rightToLeft: Bool
     /// Replaces the classic rules when set.
     public var styleSheet: ScriptureStyleSheet?
+    /// Words that carry a Strong's number or a morphology code are drawn as links, a quiet underline in the marker colour, so
+    /// the reader sees they can be tapped (PocketSword plan D264, D269). The text does not change.
+    public var lexicalLinks: Bool
 
     public init(nightMode: Bool = false, fontName: String = "Helvetica Neue", fontSize: Double = 14, isWide: Bool = false,
-                rightToLeft: Bool = false, styleSheet: ScriptureStyleSheet? = nil, page: ScriptureViewerPage = .white) {
+                rightToLeft: Bool = false, styleSheet: ScriptureStyleSheet? = nil, page: ScriptureViewerPage = .white,
+                lexicalLinks: Bool = false) {
         self.nightMode = nightMode
+        self.lexicalLinks = lexicalLinks
         self.page = page
         self.fontName = fontName
         self.fontSize = fontSize

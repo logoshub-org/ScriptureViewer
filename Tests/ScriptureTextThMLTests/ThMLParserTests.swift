@@ -18,7 +18,7 @@ struct ThMLParserTests {
     private let aggan = "<a name=\"00101\"><b>101</b></a><br /> \u{05D0}\u{05D2}\u{05BC}\u{05DF}<br /> ['agg\u{00E2}n] \\<i>ag-gawn'</i>\\<br /> Probably from <a href=\"sword://StrongsRealHebrew/05059\">5059</a>; a <i>bowl</i> (as <i>pounded</i> out hollow): - {basin} {cup} goblet. "
 
     private func parse(_ s: String, module: String? = "StrongsRealGreek", profile: ScriptureContentProfile = .dictionary) -> ScriptureText {
-        ThMLParser(options: .init(module: module), profile: profile).parse(s)
+        ThMLParser(options: .init(module: module), profile: profile).parse(s).present(Presentation())
     }
 
     private func texts(_ m: ScriptureText, _ pick: (ScriptureText.Attribute) -> Bool) -> [String] {
@@ -121,13 +121,13 @@ struct ThMLParserTests {
     @Test func syncMarkersShowOnlyWhenAsked() {
         let src = #"In <sync type="Strongs" value="H7225"/>the beginning<sync type="morph" value="N-NSF"/>"#
         #expect(parse(src).text == "In the beginning")
-        var options = ThMLParser.Options(module: "X")
-        options.strongs = true
-        options.morphology = true
-        let m = ThMLParser(options: options).parse(src)
+        var shown = Presentation()
+        shown.strongs = true
+        shown.morphology = true
+        let m = ThMLParser(options: ThMLParser.Options(module: "X")).parse(src).present(shown)
         #expect(m.text == "In <7225>the beginning(N-NSF)")
-        #expect(m.spans.contains { $0.attribute == .strongs("strong:H7225") })
-        #expect(m.spans.contains { $0.attribute == .morph("robinson:N-NSF") })
+        #expect(m.spans.contains { $0.attribute == .strongs(StrongsNumber.parse("strong:H7225")!) })
+        #expect(m.spans.contains { $0.attribute == .morph(MorphologyCode.parse("robinson:N-NSF")!) })
     }
 
     @Test func namedEntitiesAreDecodedAndUnknownOnesPassThrough() {
@@ -158,7 +158,7 @@ struct ThMLParserTests {
             .init(verse: 1, text: "<p>First <i>note</i>.</p>"),
             .init(verse: 2, text: "Second.<br/>More."),
         ]
-        let m = ThMLParser(options: .init(module: "Barnes"), profile: .commentary).parse(entries)
+        let m = ThMLParser(options: .init(module: "Barnes"), profile: .commentary).parse(entries).present(Presentation())
         #expect(m.text == "Introduction.\n1\nFirst note.\n2\nSecond.\nMore.")
         #expect(m.verses.map(\.verse) == [1, 2])
         let first = m.verses[0]
@@ -168,7 +168,7 @@ struct ThMLParserTests {
 
     @Test func aBibleChapterRunsTheNumberIntoTheText() {
         let entries: [ChapterEntries.Entry] = [.init(verse: 1, text: "In the beginning"), .init(verse: 2, text: "And the earth")]
-        let m = ThMLParser(profile: .chapter).parse(entries, identity: PassageIdentity(work: "W", versification: "KJV", book: "Gen", chapter: 1))
+        let m = ThMLParser(profile: .chapter).parse(entries, identity: PassageIdentity(work: "W", versification: "KJV", book: "Gen", chapter: 1)).present(Presentation())
         #expect(m.text == "1In the beginning\n2And the earth")
         #expect(m.identity?.book == "Gen")
     }
@@ -196,7 +196,7 @@ struct ThMLParserTests {
             var verses = 0, links = 0, empty = 0
             for chunk in stride(from: 0, to: entries.count, by: 40) {
                 let batch = entries[chunk..<min(chunk + 40, entries.count)].enumerated().map { ChapterEntries.Entry(verse: $0.offset + 1, text: $0.element) }
-                let m = ThMLParser(options: .init(module: name), profile: .commentary).parse(batch)
+                let m = ThMLParser(options: .init(module: name), profile: .commentary).parse(batch).present(Presentation())
                 verses += m.verses.count
                 if m.text.isEmpty { empty += 1 }
                 for s in m.spans {
@@ -222,7 +222,7 @@ struct ThMLParserTests {
             let entries = try #require(object["entries"] as? [[String]])
             var empty = 0, links = 0
             for pair in entries {
-                let m = ThMLParser(options: .init(module: name)).parse(pair[1])
+                let m = ThMLParser(options: .init(module: name)).parse(pair[1]).present(Presentation())
                 if m.text.isEmpty { empty += 1 }
                 for s in m.spans {
                     #expect(s.start >= 0 && s.length > 0 && s.start + s.length <= m.text.utf16.count, "\(name) \(pair[0])")
@@ -246,7 +246,7 @@ struct ThMLParserTests {
         for name in ["kjv.xml", "ntnotes.xml"] {
             let xml = try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
             let start = Date()
-            let m = ThMLParser(options: .init(module: name), profile: .about).parse(xml)
+            let m = ThMLParser(options: .init(module: name), profile: .about).parse(xml).present(Presentation())
             let seconds = Date().timeIntervalSince(start)
             print("ThML \(name): \(xml.utf8.count) bytes -> \(m.text.utf16.count) UTF-16 units, \(m.spans.count) spans, \(m.notes.count) notes in \(String(format: "%.2f", seconds)) s")
             #expect(m.text.utf16.count > 1_000_000, "\(name)")

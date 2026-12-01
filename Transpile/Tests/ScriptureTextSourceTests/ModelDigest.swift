@@ -18,9 +18,9 @@ enum ModelDigest {
         case .small: return "small"
         case .bold: return "bold"
         case .italic: return "italic"
-        case .strongs(let token): return "strongs:" + token
-        case .morph(let code): return "morph:" + code
-        case .word(let lemma, let morph): return "word:" + (lemma ?? "-") + ":" + (morph ?? "-")
+        case .strongs(let number): return "strongs:" + number.token
+        case .morph(let code): return "morph:" + code.token
+        case .word(let data): return "word:" + (data.lemmaText ?? "-") + ":" + (data.morphText ?? "-")
         case .footnote(let id): return "footnote:" + id
         case .link(let target): return "link:" + target
         case .divineName: return "divineName"

@@ -54,7 +54,7 @@ final class ScriptureTextStylerTests: XCTestCase {
 		// Strong's marker: gray, italic, superscript, with its key payload.
 		let strongs = model.spans.first { if case .strongs = $0.attribute { return true }; return false }!
 		attrs = styled.attributes(at: strongs.start, effectiveRange: nil)
-		XCTAssertEqual(attrs[ScriptureTextStyler.scriptureStrongs] as? String, "strong:H07225")
+		XCTAssertEqual(attrs[ScriptureTextStyler.scriptureStrongs] as? String, "strong:H7225", "a leading zero is not part of the number (D268)")
 		XCTAssertEqual(attrs[.foregroundColor] as? UIColor, theme.markerColor)
 		let strongsFont = try XCTUnwrap(attrs[.font] as? UIFont)
 		XCTAssertTrue(strongsFont.fontDescriptor.symbolicTraits.contains(.traitItalic))
@@ -175,7 +175,7 @@ extension ScriptureTextStylerTests {
 	/// shows both as bold paragraphs.
 	func testRawOSISTitlesAreBold() {
 		let osis = "<chapter osisID=\"Ps.23\" sID=\"c\"/><title type=\"chapter\">PSALM 23.</title><title type=\"psalm\" canonical=\"true\">A Psalm of David.</title>"
-		let model = OSISParser().parse([.init(verse: 0, osis: osis), .init(verse: 1, osis: "The LORD is my shepherd.")])
+		let model = OSISParser().parse([.init(verse: 0, osis: osis), .init(verse: 1, osis: "The LORD is my shepherd.")]).present(Presentation())
 		let styled = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
 		for (needle, label) in [("PSALM 23.", "chapter title"), ("A Psalm of David.", "psalm title")] {
 			let at = (styled.string as NSString).range(of: needle).location
@@ -203,4 +203,22 @@ extension ScriptureTextStylerTests {
 	}
 }
 
+extension ScriptureTextStylerTests {
+	/// With `lexicalLinks`, a word that carries a Strong's number or a morphology code is underlined in the marker colour; a word
+	/// without lexical data, and every word without `lexicalLinks`, is not (plan D269).
+	func testLexicalLinksUnderlineTaggedWordsQuietly() {
+		let osis = "In the <w lemma=\"strong:H7225\">beginning</w> God <w morph=\"robinson:N-NSF\">created</w>."
+		let model = OSISParser().parse([.init(verse: 1, osis: osis)]).present(Presentation())
+		let linked = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme(lexicalLinks: true))
+		let plain = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
+		let text = linked.string as NSString
+		for word in ["beginning", "created"] {
+			let at = text.range(of: word).location
+			XCTAssertEqual(linked.attribute(.underlineStyle, at: at, effectiveRange: nil) as? Int, NSUnderlineStyle.single.rawValue, word)
+			XCTAssertEqual(linked.attribute(.underlineColor, at: at, effectiveRange: nil) as? UIColor, ScriptureTextTheme().markerColor, word)
+			XCTAssertNil(plain.attribute(.underlineStyle, at: at, effectiveRange: nil), "\(word) without lexicalLinks")
+		}
+		XCTAssertNil(linked.attribute(.underlineStyle, at: text.range(of: "God").location, effectiveRange: nil), "an untagged word")
+	}
+}
 #endif

@@ -108,14 +108,13 @@ public struct ScriptureText: Equatable, Sendable {
         case small
         case bold
         case italic
-        /// A *marker* run showing a Strong's number (e.g. "<07225>"); the
-        /// payload is the full lemma token ("strong:H07225").
-        case strongs(String)
-        /// A *marker* run showing a morphology code.
-        case morph(String)
-        /// A word carrying its lexical data (OSIS `<w lemma= morph=>`). The
+        /// A *marker* run showing a Strong's number (e.g. "<07225>"), with the number it shows.
+        case strongs(StrongsNumber)
+        /// A *marker* run showing a morphology code (e.g. "(N-NSF)"), with the code it shows.
+        case morph(MorphologyCode)
+        /// A word carrying its lexical data (OSIS `<w lemma= morph=>`, USFM `\w …|strong= x-morph=`). The
         /// word's own text is styled normally; this makes it tappable.
-        case word(lemma: String?, morph: String?)
+        case word(LexicalData)
         case footnote(id: String)
         case link(target: String)
         /// OSIS `<divineName>` — the divine name, conventionally small caps.
@@ -338,5 +337,6 @@ extension ScriptureText: Codable {
     }
 }
 extension ScriptureText.Span: Codable {}
+
 extension ScriptureText.Attribute: Codable {}
 #endif

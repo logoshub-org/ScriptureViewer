@@ -106,8 +106,13 @@ internal object ScriptureTextStyler {
                 is ScriptureText.Attribute.StrongsCase, is ScriptureText.Attribute.MorphCase ->
                     styleMarker(result, start, end, theme, sheet.lexicalMarker)
                 is ScriptureText.Attribute.FootnoteCase -> styleMarker(result, start, end, theme, sheet.footnoteMarker)
-                // A word's own lexical data: tappable, but styled as ordinary text.
-                is ScriptureText.Attribute.WordCase -> {}
+                // A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269).
+                is ScriptureText.Attribute.WordCase -> {
+                    val data = (span.attribute as ScriptureText.Attribute.WordCase).associated0
+                    if (theme.lexicalLinks && (!data.strongs.isEmpty || !data.morphology.isEmpty)) {
+                        result.set(QuietUnderlineSpan(theme.markerColor), start, end)
+                    }
+                }
                 is ScriptureText.Attribute.DivineNameCase -> {
                     // The text is already capitals: the first letter keeps the body size and the rest is smaller (L + smaller ORD).
                     val tail = min(start + Character.charCount(Character.codePointAt(text, start)), end)
@@ -211,5 +216,16 @@ internal class ParagraphMetricsSpan(private val body: ScriptureTextTheme.LineMet
             }
         }
         return null
+    }
+}
+
+/** A thin underline in the marker colour (Android 10 and later; a plain underline before), for words that can be tapped. */
+internal class QuietUnderlineSpan(private val colour: Int) : CharacterStyle(), UpdateAppearance {
+    override fun updateDrawState(paint: TextPaint) {
+        paint.isUnderlineText = true
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            paint.underlineColor = colour
+            paint.underlineThickness = paint.textSize / 18f
+        }
     }
 }

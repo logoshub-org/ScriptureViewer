@@ -9,14 +9,17 @@
 // more. In the Kotlin that Skip makes of the core, a string cannot grow in place (`+=` copies all of it) and an array held as a
 // stored property is copied whole at each `append`, which made a chapter's parse ten times slower (see the speed rules in
 // Transpile/README.md); there they are a `StringBuilder` and a Java list. Classes, so that holding one never copies it.
+//
+// The text is kept in Swift as its UTF-16 code units, not as a String: the parsers ask for units by offset as they go (the last unit,
+// a suffix), and a Swift string finds a UTF-16 offset by walking from its start once it holds anything but ASCII, its index rebuilt
+// after every append; a 32 MB ThML document took over 13 minutes (PocketSword plan D268). The String is made once, when asked for.
 
 /// Text that grows at its end, measured in UTF-16 code units (the model's offsets).
 public final class TextBuffer {
     #if SKIP
     private let builder: java.lang.StringBuilder = java.lang.StringBuilder()
     #else
-    private var string = ""
-    private var units = 0
+    private var units: [UInt16] = []
     #endif
 
     public init() {}
@@ -26,7 +29,7 @@ public final class TextBuffer {
         #if SKIP
         return builder.length
         #else
-        return units
+        return units.count
         #endif
     }
 
@@ -36,8 +39,7 @@ public final class TextBuffer {
         #if SKIP
         let builder = self.builder.append(s)    // kept, so this stays a statement in Kotlin (append returns the builder)
         #else
-        string += s
-        units += s.utf16.count
+        units.append(contentsOf: s.utf16)
         #endif
     }
 
@@ -47,8 +49,7 @@ public final class TextBuffer {
         #if SKIP
         return builder.get(offset).code
         #else
-        let u = string.utf16
-        return Int(u[u.index(u.startIndex, offsetBy: offset)])
+        return Int(units[offset])
         #endif
     }
 
@@ -57,12 +58,12 @@ public final class TextBuffer {
 
     /// Whether the text ends with `suffix`.
     public func hasSuffix(_ suffix: String) -> Bool {
-        let units = CodePoints.utf16(suffix)
+        let wanted = CodePoints.utf16(suffix)
         let count = length
-        guard units.count <= count else { return false }
+        guard wanted.count <= count else { return false }
         var k = 0
-        while k < units.count {
-            if unit(at: count - units.count + k) != units[k] { return false }
+        while k < wanted.count {
+            if unit(at: count - wanted.count + k) != wanted[k] { return false }
             k += 1
         }
         return true
@@ -75,10 +76,7 @@ public final class TextBuffer {
         #if SKIP
         return builder.substring(from, to)
         #else
-        let u = string.utf16
-        let a = u.index(u.startIndex, offsetBy: from)
-        let b = u.index(a, offsetBy: to - from)
-        return String(u[a..<b]) ?? String(decoding: Array(u[a..<b]), as: UTF16.self)
+        return String(decoding: units[from..<to], as: UTF16.self)
         #endif
     }
 
@@ -91,8 +89,7 @@ public final class TextBuffer {
             #if SKIP
             builder.setLength(builder.length - 1)
             #else
-            string.unicodeScalars.removeLast()
-            units -= 1
+            units.removeLast()
             #endif
             removed += 1
         }
@@ -104,7 +101,7 @@ public final class TextBuffer {
         #if SKIP
         return builder.toString()
         #else
-        return string
+        return String(decoding: units, as: UTF16.self)
         #endif
     }
 }

@@ -49,36 +49,34 @@ public struct ScriptureModuleSource {
 		self.reader = reader
 	}
 
-	/// The parser options for a module and the user's preferences for it: SWORD's
-	/// "On" options become parser flags, `OSISqToTick` comes from the conf, and
-	/// the character transforms apply only where the module declares the filter (D47).
-	public static func parserOptions(facts: ScriptureModuleFacts, display: ScriptureDisplayOptions) -> OSISParser.Options {
+	/// The parser options for a module: `OSISqToTick` comes from its conf. The reader's preferences are the presentation's.
+	public static func parserOptions(facts: ScriptureModuleFacts) -> OSISParser.Options {
 		var options = OSISParser.Options()
-		options.headings = display.headings
-		options.redLetter = display.redLetter
-		options.footnotes = display.footnotes
-		options.crossReferences = display.crossReferences
-		options.versePerLine = display.versePerLine
-		options.strongsMarkers = display.strongs
-		options.morphMarkers = display.morph
 		options.quoteMarks = facts.osisQToTick
-		let transforms = facts.textTransforms(greekAccents: display.greekAccents,
-		                                      hebrewPoints: display.hebrewPoints,
-		                                      hebrewCantillation: display.hebrewCantillation)
-		options.greekAccents = transforms.greekAccents
-		options.hebrewPoints = transforms.hebrewPoints
-		options.hebrewCantillation = transforms.hebrewCantillation
 		return options
 	}
 
-	/// The chapter parsed natively, or nil when this module cannot be read (not installed, or not
-	/// verse-keyed). OSIS, GBF and ThML go through their own parsers; modules with no `SourceType`
-	/// through the plain-text parser; TEI, a dictionary format, as the engine's own plain text.
-	/// A commentary's entries get the commentary profile (each verse's number on its own line).
+	/// The reader's preferences as a module presents them (plan D269): the character transforms apply only where the module
+	/// declares the filter (D47).
+	public static func presentation(facts: ScriptureModuleFacts, display: ScriptureDisplayOptions) -> Presentation {
+		Presentation(display: display, transforms: facts.textTransforms(greekAccents: display.greekAccents,
+		                                                                 hebrewPoints: display.hebrewPoints,
+		                                                                 hebrewCantillation: display.hebrewCantillation))
+	}
+
+	/// The reader's preferences as a module presents them; nil when the module is not installed.
+	public func presentation(module name: String, display: ScriptureDisplayOptions) -> Presentation? {
+		reader.facts(forModule: name).map { Self.presentation(facts: $0, display: display) }
+	}
+
+	/// The chapter parsed natively and once, whatever the reader's options (present it with `presentation(module:display:)`; a
+	/// change of option presents again without parsing), or nil when this module cannot be read (not installed, or not
+	/// verse-keyed). OSIS, GBF and ThML go through their own parsers; modules with no `SourceType` through the plain-text parser;
+	/// TEI, a dictionary format, as the engine's own plain text. A commentary's entries get the commentary profile (each verse's
+	/// number on its own line).
 	/// - Parameter reference: the SWORD reference, e.g. "Genesis 1"; the passage
 	///   identity (OSIS book, chapter number) comes from SWORD's own parse of it.
-	public func chapter(module name: String, reference: String, display: ScriptureDisplayOptions,
-	             commentary: Bool = false) -> ScriptureText? {
+	public func chapter(module name: String, reference: String, commentary: Bool = false) -> ParsedText? {
 		guard let facts = reader.facts(forModule: name) else { return nil }
 		let profile: ScriptureContentProfile = commentary ? .commentary : .chapter
 		if facts.sourceType == .plain || facts.sourceType == .tei {
@@ -93,23 +91,22 @@ public struct ScriptureModuleSource {
 		let identity = facts.identity(book: raw.book, chapter: raw.chapter)
 		let shown = ChapterEntries.shown(raw.entries)
 		if facts.sourceType == .thml {
-			var options = ThMLParser.Options(module: name)
-			options.footnotes = display.footnotes
-			options.strongs = display.strongs
-			options.morphology = display.morph
-			let transforms = facts.textTransforms(greekAccents: display.greekAccents,
-			                                      hebrewPoints: display.hebrewPoints,
-			                                      hebrewCantillation: display.hebrewCantillation)
-			options.transforms = transforms
-			return ThMLParser(options: options, profile: profile).parse(shown, identity: identity)
+			return ThMLParser(options: ThMLParser.Options(module: name), profile: profile).parse(shown, identity: identity)
 		}
 		if facts.sourceType == .gbf {
-			return GBFParser(options: Self.parserOptions(facts: facts, display: display), profile: profile)
-				.parse(shown, identity: identity)
+			return GBFParser(options: Self.parserOptions(facts: facts), profile: profile).parse(shown, identity: identity)
 		}
 		let entries = shown.map { OSISParser.VerseEntry(verse: $0.verse, osis: $0.text) }
-		let parser = OSISParser(options: Self.parserOptions(facts: facts, display: display), profile: profile)
-		return parser.parse(entries, identity: identity)
+		return OSISParser(options: Self.parserOptions(facts: facts), profile: profile).parse(entries, identity: identity)
+	}
+
+	/// The chapter as the reader's preferences show it: `chapter(module:reference:commentary:)` presented. A host that lets the
+	/// reader change an option while the chapter is open keeps the parsed chapter and presents it again instead.
+	public func chapter(module name: String, reference: String, display: ScriptureDisplayOptions,
+	                    commentary: Bool = false) -> ScriptureText? {
+		guard let facts = reader.facts(forModule: name),
+		      let parsed = chapter(module: name, reference: reference, commentary: commentary) else { return nil }
+		return parsed.present(Self.presentation(facts: facts, display: display))
 	}
 
 	/// One verse of a chapter, parsed by the module's source type, with no verse number or heading around it: for places that quote a
@@ -123,16 +120,19 @@ public struct ScriptureModuleSource {
 		      !entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
 		switch facts.sourceType {
 		case .osis:
-			return OSISParser(options: Self.parserOptions(facts: facts, display: display))
-				.parse([.init(verse: 0, osis: entry.text)])
+			return OSISParser(options: Self.parserOptions(facts: facts))
+				.parse([.init(verse: 0, osis: entry.text)]).present(Self.presentation(facts: facts, display: display))
 		case .thml:
-			var options = ThMLParser.Options(module: name)
-			options.footnotes = display.footnotes
-			return ThMLParser(options: options).parse(entry.text)
+			// A quoted ThML verse shows its notes as the reader chose, and no markers.
+			var shown = Presentation()
+			shown.footnotes = display.footnotes
+			shown.crossReferences = display.footnotes
+			return ThMLParser(options: ThMLParser.Options(module: name)).parse(entry.text).present(shown)
 		case .gbf:
-			return GBFParser(options: Self.parserOptions(facts: facts, display: display)).parse(entry.text)
+			return GBFParser(options: Self.parserOptions(facts: facts)).parse(entry.text)
+				.present(Self.presentation(facts: facts, display: display))
 		case .plain, .tei:
-			return PlainTextParser().parse(entry.text)
+			return PlainTextParser().parse(entry.text).full
 		}
 	}
 }

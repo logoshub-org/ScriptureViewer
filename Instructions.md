@@ -95,6 +95,19 @@ let chapter = bible.chapter(book: "John", chapter: 3, display: .init())         
 `ScriptureDisplayOptions` carries the reader's choices: headings, footnotes, cross-references, red letter, verse per line, Strong's
 numbers and morphology, Greek accents and Hebrew points.
 
+**Parsed once, presented per option (0.3.0).** The calls above parse and present in one go. A chapter can also be parsed once and
+presented for each set of the reader's choices: a change of option is then a pass over the text, not a parse.
+
+```swift
+let parsed = source.chapter(module: "KJV", reference: "John 3")                     // ParsedText?
+let presentation = source.presentation(module: "KJV", display: display)             // the choices, through the module's conf
+let chapter = parsed?.present(presentation!)                                        // ScriptureText, for the viewer
+```
+
+A `ParsedText` holds everything any choice can show (`full`) and which choice shows which part (`gates`); the parsers'
+`Options` hold only what the module decides (OSIS variants, verse numbers, quotation marks; a ThML or TEI module's name). Every
+parser's `parse` returns a `ParsedText`, and a `USFMBible`'s `chapter(book:chapter:)` too, with `presentation(for:)` beside it.
+
 ## Showing it
 
 ```swift

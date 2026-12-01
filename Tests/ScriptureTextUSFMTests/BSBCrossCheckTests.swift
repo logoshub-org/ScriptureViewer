@@ -53,8 +53,8 @@ struct BSBCrossCheckTests {
             let book = try #require(USFMBook(try String(contentsOf: file, encoding: .utf8)))
             let osis = try #require(ParatextBook.book(code: book.code)?.osisID)
             for number in book.chapters {
-                let usfm = KJVCrossCheckTests.facts(try #require(USFMParser().parse(book, chapter: number)))
-                let other = KJVCrossCheckTests.facts(OSISParser().parse(try #require(sword["\(osis) \(number)"])))
+                let usfm = KJVCrossCheckTests.facts(try #require(USFMParser().parse(book, chapter: number)?.present(Presentation())))
+                let other = KJVCrossCheckTests.facts(OSISParser().parse(try #require(sword["\(osis) \(number)"])).present(Presentation()))
                 if Set(usfm.keys) != Set(other.keys) { differences["verses", default: []].append("\(osis) \(number)") }
                 for verse in other.keys.sorted() {
                     guard let a = usfm[verse], let b = other[verse] else { continue }

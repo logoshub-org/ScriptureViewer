@@ -35,13 +35,11 @@ import ScriptureTextMarkup
 
 public struct ThMLParser: Sendable {
 
+    /// The module's settings. The reader's options (notes, Strong's and morphology markers, accents and points) are applied
+    /// by `ParsedText.present` (plan D269).
     public struct Options: Sendable, Equatable {
         /// The module the entry belongs to: the work of a link that names none.
         public var module: String?
-        public var transforms = TextTransforms()
-        public var footnotes = true
-        public var strongs = false
-        public var morphology = false
 
         public init(module: String? = nil) { self.module = module }
     }
@@ -54,9 +52,9 @@ public struct ThMLParser: Sendable {
         self.profile = profile
     }
 
-    /// One entry: a dictionary article, a devotional, an "about" text, a whole work.
+    /// One entry: a dictionary article, a devotional, an "about" text, a whole work, to be `present`ed for a reader's options.
     /// Tolerant: unknown or unbalanced markup never fails the parse.
-    public func parse(_ entry: String) -> ScriptureText {
+    public func parse(_ entry: String) -> ParsedText {
         var builder = ThMLBuilder(options: options)
         MarkupTokenizer.tokenize(Self.clean(entry), into: &builder)
         return builder.finish()
@@ -65,7 +63,7 @@ public struct ThMLParser: Sendable {
     /// A chapter of verse-keyed entries (a ThML commentary or Bible). Verse 0 is the
     /// introduction. With the commentary profile each verse starts with its number on a line of
     /// its own, as the web view shows it; with the chapter profile the number runs into the text.
-    public func parse(_ entries: [ChapterEntries.Entry], identity: PassageIdentity? = nil) -> ScriptureText {
+    public func parse(_ entries: [ChapterEntries.Entry], identity: PassageIdentity? = nil) -> ParsedText {
         var builder = ThMLBuilder(options: options)
         for entry in entries {
             if entry.verse > 0, profile.buildsVerseRanges {
@@ -74,7 +72,7 @@ public struct ThMLParser: Sendable {
             MarkupTokenizer.tokenize(Self.clean(entry.text), into: &builder)
         }
         var result = builder.finish()
-        result.identity = identity
+        result.full.identity = identity
         return result
     }
 
@@ -106,6 +104,8 @@ struct ThMLBuilder: MarkupEventSink {
     }
 
     private let options: ThMLParser.Options
+    /// What the reader's options show: markers and note markers (plan D269).
+    private let gates = GrowingList<Gate>()
     private let text = TextBuffer()
     private var length: Int { text.length }
     private let spans = GrowingList<ScriptureText.Span>()
@@ -127,7 +127,9 @@ struct ThMLBuilder: MarkupEventSink {
     private var activeNote: NoteDraft?
     private var noteCount = 0
 
-    init(options: ThMLParser.Options) { self.options = options }
+    init(options: ThMLParser.Options) {
+        self.options = options
+    }
 
     // MARK: Chapters
 
@@ -244,7 +246,7 @@ struct ThMLBuilder: MarkupEventSink {
 
     mutating func characters(_ raw: String) {
         guard skipDepth == 0 else { return }
-        let t = options.transforms.apply(Self.decodeNamedEntities(raw))
+        let t = Self.decodeNamedEntities(raw)            // accents and points are taken out when presenting (D47, D269)
         if activeNote != nil {
             appendToNote(t)
             return
@@ -403,7 +405,6 @@ struct ThMLBuilder: MarkupEventSink {
         guard let value = a["value"], !value.isEmpty else { return }
         switch a["type"]?.lowercased() {
         case "strongs", "lemma":
-            guard options.strongs else { return }
             let codes = CodePoints.of(value)
             var first = 0
             while first < codes.count && (codes[first] == 0x47 || codes[first] == 0x48) { first += 1 }   // leading G and H
@@ -412,16 +413,19 @@ struct ThMLBuilder: MarkupEventSink {
             let start = length
             let marker = "<" + digits + ">"
             append(marker)
-            spans.append(ScriptureText.Span(start: start, length: CodePoints.utf16Length(marker),
-                                            attribute: ScriptureText.Attribute.strongs("strong:" + value)))
+            if let number = StrongsNumber.parse(value) {
+                spans.append(ScriptureText.Span(start: start, length: CodePoints.utf16Length(marker),
+                                                attribute: ScriptureText.Attribute.strongs(number)))
+            }
+            gates.append(Gate(start: start, length: length - start, kind: GateKind.strongsMarker))
         case "morph":
-            guard options.morphology else { return }
             beginContent()
             let start = length
             let marker = "(" + value + ")"
             append(marker)
             spans.append(ScriptureText.Span(start: start, length: CodePoints.utf16Length(marker),
-                                            attribute: ScriptureText.Attribute.morph("robinson:" + value)))
+                                            attribute: ScriptureText.Attribute.morph(MorphologyCode(scheme: MorphologyCode.Scheme.robinson, code: value))))
+            gates.append(Gate(start: start, length: length - start, kind: GateKind.morphMarker))
         default:
             return
         }
@@ -435,7 +439,6 @@ struct ThMLBuilder: MarkupEventSink {
     private mutating func finishNote(id: String, kind: ScriptureText.Note.Kind) {
         guard let note = activeNote else { return }
         activeNote = nil
-        guard options.footnotes else { return }
         let body = CodePoints.trimmed(note.text.text, where: { CodePoints.isHorizontalWhiteSpace($0) })
         guard !body.isEmpty || !note.references.isEmpty else { return }
         notes.append(ScriptureText.Note(id: id, text: body, references: note.references, kind: kind))
@@ -443,6 +446,7 @@ struct ThMLBuilder: MarkupEventSink {
         let start = length
         append(kind == ScriptureText.Note.Kind.crossReference ? "x" : "n")
         spans.append(ScriptureText.Span(start: start, length: 1, attribute: ScriptureText.Attribute.footnote(id: id)))
+        gates.append(Gate(start: start, length: 1, kind: GateKind.footnoteMarker))   // ThML shows every note by the footnotes option
     }
 
     /// `sword://Work/Key` and web links are kept as written; `#anchor` and `name=` anchors
@@ -486,7 +490,7 @@ struct ThMLBuilder: MarkupEventSink {
 
     // MARK: Finish
 
-    mutating func finish() -> ScriptureText {
+    private mutating func finishText() -> ScriptureText {
         while !stack.isEmpty { closeTopFrame() }
         closeVerse()
         // Trailing whitespace is never shown.
@@ -505,6 +509,17 @@ struct ThMLBuilder: MarkupEventSink {
             if end > verse.start { keptVerses.append(ScriptureText.VerseRange(verse: verse.verse, start: verse.start, length: end - verse.start)) }
         }
         return ScriptureText(text: text.text, spans: keptSpans, verses: keptVerses, notes: notes.elements())
+    }
+
+    mutating func finish() -> ParsedText {
+        let model = finishText()
+        let total = CodePoints.utf16Length(model.text)
+        var kept: [Gate] = []
+        for gate in gates.elements() {
+            let end = min(gate.start + gate.length, total)
+            if end > gate.start { kept.append(Gate(start: gate.start, length: end - gate.start, kind: gate.kind)) }
+        }
+        return ParsedText(full: model, gates: kept)
     }
 }
 

@@ -17,7 +17,7 @@ struct TEIParserTests {
     private let alpha = "<entryFree n=\"1\">\n<orth>\u{1F08}\u{03BB}\u{03C6}\u{03B1}</orth><lb/>\n<orth type=\"writing\">a[lfa</orth> <orth rend=\"bold\" type=\"trans\">a</orth> <pron rend=\"italic\">{al'-fah}</pron>\n<def>\n\n of Hebrew origin; the first letter of the alphabet; figuratively, only\n (from its use as a numeral) the first: --Alpha. Often used (usually\n<lb/> see GREEK for 427\n</def>\n\n</entryFree>\u{0}"
 
     private func parse(_ s: String, module: String? = "StrongsGreek") -> ScriptureText {
-        TEIParser(options: .init(module: module)).parse(s)
+        TEIParser(options: .init(module: module)).parse(s).present(Presentation())
     }
 
     private func texts(_ m: ScriptureText, _ pick: (ScriptureText.Attribute) -> Bool) -> [String] {
@@ -84,8 +84,8 @@ struct TEIParserTests {
         #expect(m.text == "wordn next")
         #expect(m.notes.map(\.text) == ["a remark"])
         #expect(texts(m) { if case .footnote = $0 { true } else { false } } == ["n"])
-        var off = TEIParser.Options(); off.footnotes = false
-        #expect(TEIParser(options: off).parse(#"<entryFree>word<note> a </note> next</entryFree>"#).text == "word next")
+        var off = Presentation(); off.footnotes = false
+        #expect(TEIParser().parse(#"<entryFree>word<note> a </note> next</entryFree>"#).present(off).text == "word next")
     }
 
     @Test func listItemsAreOneParagraphEach() {
@@ -95,8 +95,8 @@ struct TEIParserTests {
     }
 
     @Test func greekAccentsCanBeRemovedFromTheHeadword() {
-        var o = TEIParser.Options(); o.transforms = TextTransforms(greekAccents: false)
-        #expect(TEIParser(options: o).parse("<entryFree><orth>\u{1F08}\u{03BB}\u{03C6}\u{03B1}</orth></entryFree>").text == "\u{0391}\u{03BB}\u{03C6}\u{03B1}")
+        var o = Presentation(); o.transforms = TextTransforms(greekAccents: false)
+        #expect(TEIParser().parse("<entryFree><orth>\u{1F08}\u{03BB}\u{03C6}\u{03B1}</orth></entryFree>").present(o).text == "\u{0391}\u{03BB}\u{03C6}\u{03B1}")
     }
 
     @Test func unknownTagsAndBrokenMarkupDegradeToText() {
@@ -140,7 +140,7 @@ struct TEIParserTests {
             let entries = try #require(object["entries"] as? [[String]])
             var empty = 0, links = 0
             for pair in entries {
-                let m = TEIParser(options: .init(module: name)).parse(pair[1])
+                let m = TEIParser(options: .init(module: name)).parse(pair[1]).present(Presentation())
                 if m.text.isEmpty { empty += 1 }
                 for s in m.spans {
                     #expect(s.start >= 0 && s.length > 0 && s.start + s.length <= m.text.utf16.count, "\(name) \(pair[0])")

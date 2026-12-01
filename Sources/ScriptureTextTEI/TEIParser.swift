@@ -35,10 +35,6 @@ public struct TEIParser: Sendable {
     public struct Options: Sendable, Equatable {
         /// The module the entry belongs to: the work of a link that names none.
         public var module: String?
-        /// Greek accents, Hebrew points and cantillation (D47); the headwords of a dictionary
-        /// are Greek and Hebrew.
-        public var transforms = TextTransforms()
-        public var footnotes = true
 
         public init(module: String? = nil) { self.module = module }
     }
@@ -51,8 +47,9 @@ public struct TEIParser: Sendable {
         self.profile = profile
     }
 
-    /// One entry. Tolerant: unknown or unbalanced markup never fails the parse.
-    public func parse(_ entry: String) -> ScriptureText {
+    /// One entry, to be `present`ed for a reader's options (notes, accents and points; plan D269). Tolerant: unknown or
+    /// unbalanced markup never fails the parse.
+    public func parse(_ entry: String) -> ParsedText {
         var builder = TEIBuilder(options: options)
         MarkupTokenizer.tokenize(entry.replacingOccurrences(of: "\u{0000}", with: ""), into: &builder)
         return builder.finish()
@@ -77,6 +74,8 @@ struct TEIBuilder: MarkupEventSink {
     }
 
     private let options: TEIParser.Options
+    /// What the reader's options show: note markers (plan D269).
+    private let gates = GrowingList<Gate>()
     private let text = TextBuffer()
     private var length: Int { text.length }
     private let spans = GrowingList<ScriptureText.Span>()
@@ -90,7 +89,9 @@ struct TEIBuilder: MarkupEventSink {
     private var pendingSpace = false
     private var activeNote: NoteDraft?
 
-    init(options: TEIParser.Options) { self.options = options }
+    init(options: TEIParser.Options) {
+        self.options = options
+    }
 
     // MARK: Events
 
@@ -165,7 +166,7 @@ struct TEIBuilder: MarkupEventSink {
     }
 
     mutating func characters(_ raw: String) {
-        let t = options.transforms.apply(raw)
+        let t = raw                                      // accents and points are taken out when presenting (D47, D269)
         if activeNote != nil {
             appendToNote(t)
             return
@@ -284,7 +285,6 @@ struct TEIBuilder: MarkupEventSink {
     private mutating func finishNote(id: String) {
         guard let note = activeNote else { return }
         activeNote = nil
-        guard options.footnotes else { return }
         let body = CodePoints.trimmed(note.text.text, where: { CodePoints.isHorizontalWhiteSpace($0) })
         guard !body.isEmpty else { return }
         notes.append(ScriptureText.Note(id: id, text: body, kind: ScriptureText.Note.Kind.footnote))
@@ -292,6 +292,7 @@ struct TEIBuilder: MarkupEventSink {
         let start = length
         append("n")
         spans.append(ScriptureText.Span(start: start, length: 1, attribute: ScriptureText.Attribute.footnote(id: id)))
+        gates.append(Gate(start: start, length: 1, kind: GateKind.footnoteMarker))
     }
 
     /// `Work:Key` is a dictionary link and `osisRef` a scripture link, both `sword://Work/Key`
@@ -317,7 +318,7 @@ struct TEIBuilder: MarkupEventSink {
 
     // MARK: Finish
 
-    mutating func finish() -> ScriptureText {
+    private mutating func finishText() -> ScriptureText {
         while !stack.isEmpty { closeTopFrame() }
         // Trailing whitespace is never shown.
         text.dropTrailingASCII(where: { $0 == 0x20 || $0 == 0x0A })
@@ -328,6 +329,16 @@ struct TEIBuilder: MarkupEventSink {
             if end > span.start { kept.append(ScriptureText.Span(start: span.start, length: end - span.start, attribute: span.attribute)) }
         }
         return ScriptureText(text: text.text, spans: kept, verses: [], notes: notes.elements())
+    }
+
+    mutating func finish() -> ParsedText {
+        let model = finishText()
+        let total = CodePoints.utf16Length(model.text)
+        var kept: [Gate] = []
+        for gate in gates.elements() where gate.start < total {
+            kept.append(Gate(start: gate.start, length: min(gate.length, total - gate.start), kind: gate.kind))
+        }
+        return ParsedText(full: model, gates: kept)
     }
 }
 

@@ -27,15 +27,10 @@ import ScriptureText
 /// builder copied this whole value there and back (found by profiling the transpiled parser; see the speed rules in Transpile/README.md).
 public final class ScriptureTextBuilder {
 
+    /// The module's settings; the reader's options are `ParsedText.present`'s (plan D269).
     public struct Options: Sendable, Equatable {
         /// Show the verse number at the start of each verse.
         public var verseNumbers = true
-        /// Start every verse on its own line.
-        public var versePerLine = false
-        /// Insert marker runs such as `<07225>` after Strong's-tagged words.
-        public var strongsMarkers = false
-        /// Insert marker runs for morphology codes.
-        public var morphMarkers = false
 
         public init() {}
     }
@@ -58,6 +53,18 @@ public final class ScriptureTextBuilder {
     private let verses = GrowingList<ScriptureText.VerseRange>()
     private let notes = GrowingList<ScriptureText.Note>()
     private let words = GrowingList<ScriptureText.WordAnchor>()
+    /// What each of the reader's options shows (`ParsedText`): written whatever the options, used when the text is parsed once.
+    private let gates = GrowingList<Gate>()
+    private let verseBreaks = GrowingList<Int>()
+    /// Heading gates begun and not yet ended; one whose start is -1 starts at its first content.
+    private var openGates: [OpenGate] = []
+    /// The space about to be written separates two verses.
+    private var verseSpacePending = false
+    /// The kind of the note marker just written: punctuation glued after it is joined to it under the same gate.
+    private var lastMarkerGate = GateKind.footnoteMarker
+    /// A verse number a note's marker brought (the verse had nothing before it): it joins the
+    /// marker's gate if the verse ends with nothing else, as a verse with only a hidden note shows no number.
+    private var verseNumberOnlyFor: Gate?
 
     // Whitespace and breaks
     private var endsWithNewline = true
@@ -65,8 +72,23 @@ public final class ScriptureTextBuilder {
     private var needsBreak = false
     /// Counted line breaks since the last content; two or more make a blank line.
     private var breakCount = 0
+    /// Of those, the ones counted whatever the Headings option says: a blank line made only with the others is gated.
+    private var breakCountWithoutHeadings = 0
     /// Where the last heading ended: no blank line is added right after one.
     private var lastHeadingEnd = -1
+    /// Where the last heading ended that shows whatever the Headings option says (a canonical one).
+    private var lastUngatedHeadingEnd = -1
+    /// The breaks as they count with headings hidden: a gated heading clears neither.
+    private var breakCountHeadingsOff = 0
+    /// With headings hidden, a heading has just ended where the hidden one would (USFM marks a hidden heading's end too), and
+    /// nothing outside a heading gate has been written since.
+    private var headingOffEndPending = false
+    /// The breaks as they count with note markers hidden: breaks spent on a note's marker alone carry on to the next text.
+    private var breakCountNotesHidden = 0
+    /// A note's marker is being written: the breaks it spends are spent only while it shows.
+    private var flushingForNote = false
+    /// The kind of the note whose marker spent breaks since the last other text.
+    private var noteSpentBreaks: GateKind?
     private var pendingSpace = false
     private var lastAppendWasFootnoteMarker = false
     /// The note just closed ended in whitespace: some modules (the WEB apocrypha, 65 notes) keep the space after a
@@ -125,7 +147,8 @@ public final class ScriptureTextBuilder {
         pendingVerse = number > 0 ? number : nil
         if length > 0 {
             // Verses are separated by a space, or by a line when "verse per line" is on.
-            if options.versePerLine { needsBreak = true; glue = false } else { pendingSpace = true }
+            pendingSpace = true                  // "verse per line" puts a line end there when presenting (`verseBreaks`)
+            verseSpacePending = true
         }
         wordIndex = number > 0 ? nextWordIndex[number] ?? 0 : 0
         extendable = nil
@@ -134,6 +157,10 @@ public final class ScriptureTextBuilder {
 
     /// Ends the current verse's range at the text written so far, or at `end` (see `contentEnd`).
     public func endVerse(at end: Int? = nil) {
+        if let gate = verseNumberOnlyFor {
+            gates.append(gate)
+            verseNumberOnlyFor = nil
+        }
         guard let verse = currentVerse, verse > 0 else { currentVerse = nil; return }
         let start = verseStart ?? length         // an empty verse still gets a (zero-length) range
         let finish = max(min(end ?? length, length), start)
@@ -172,6 +199,22 @@ public final class ScriptureTextBuilder {
         return start
     }
 
+    // MARK: Gates
+
+    /// Text from here to `endGate` is shown by one of the reader's options (a heading the Headings option shows). The gate
+    /// starts at its first content, with the line end or space that content brings.
+    public func beginGate(_ kind: GateKind) {
+        openGates.append(OpenGate(kind: kind, start: -1))
+    }
+
+    /// Ends the gate begun last; an empty one is not kept.
+    public func endGate() {
+        guard let gate = openGates.popLast() else { return }
+        if gate.start >= 0 && length > gate.start {
+            gates.append(Gate(start: gate.start, length: length - gate.start, kind: gate.kind))
+        }
+    }
+
     // MARK: Breaks
 
     /// The next content starts on a new line.
@@ -182,19 +225,31 @@ public final class ScriptureTextBuilder {
 
     /// A line break that counts towards a blank line when `counted` (a paragraph boundary or a line end; SWORD's
     /// `<br />`); two in a row make one.
-    public func lineBreak(counted: Bool = true) {
+    /// `headingsOnly`: the break counts only because headings are shown (SWORD drops a hidden heading's `<br />`).
+    public func lineBreak(counted: Bool = true, headingsOnly: Bool = false) {
         blockBreak()
         if counted { breakCount += 1 }
+        if counted && !headingsOnly { breakCountWithoutHeadings += 1 }
+        if counted && !headingsOnly { breakCountHeadingsOff += 1 }
+        if counted { breakCountNotesHidden += 1 }
     }
 
     /// A shown heading carries its own space: the breaks counted before it make no blank line.
-    public func clearBreakCount() {
+    /// `gated`: the heading is one the Headings option shows; with headings hidden it clears nothing.
+    public func clearBreakCount(gated: Bool = false) {
         breakCount = 0
+        breakCountWithoutHeadings = 0
+        if !gated { breakCountHeadingsOff = 0 }
+        breakCountNotesHidden = 0
     }
 
     /// A heading ended here.
-    public func markHeadingEnd() {
+    /// `endsWhenHidden`: the format marks a hidden heading's end too (USFM), so with headings hidden no blank line follows it
+    /// either.
+    public func markHeadingEnd(gated: Bool = false, endsWhenHidden: Bool = false) {
         lastHeadingEnd = length
+        if !gated { lastUngatedHeadingEnd = length }
+        else if endsWhenHidden { headingOffEndPending = true }
     }
 
     // MARK: Text
@@ -250,28 +305,34 @@ public final class ScriptureTextBuilder {
     /// `processMorph`): one `<n>` per lemma token, with a leading G/H dropped when a digit follows; one `(code)` per
     /// morph token, with a leading TG/TH dropped when a digit follows (`strongMorph:TH8799` → `(8799)`). Lemma
     /// tokens with no scheme or a `lemma.` scheme (`lemma.TR:και`) are the "Lemmas" option's, which the app leaves
-    /// off, so SWORD's `OSISLemma` filter removes them first.
+    /// off, so SWORD's `OSISLemma` filter removes them first. Each marker's span holds the value it shows, parsed here
+    /// (`StrongsNumber.parse`, `MorphologyCode.parse`); a marker whose token is not a Strong's number is shown without a span.
     public func emitWordMarkers(lemma: String?, morph: String?) {
-        if options.strongsMarkers, let lemma {
+        if let lemma {
             for token in CodePoints.split(lemma, separator: " ") where Self.isStrongsLemma(token) {
                 var value = Self.valueAfterScheme(token)
                 let chars = CodePoints.characters(value)
                 if chars.count > 1, chars[0] == "G" || chars[0] == "H", isDigit(chars[1]) {
                     value = CodePoints.string(chars: chars, 1, chars.count)
                 }
-                emitMarker("<\(value)>", .strongs(token))
+                emitMarker("<\(value)>", StrongsNumber.parse(token).map { ScriptureText.Attribute.strongs($0) }, gate: GateKind.strongsMarker)
             }
         }
-        if options.morphMarkers, let morph {
+        if let morph {
             for token in CodePoints.split(morph, separator: " ") {
                 var value = Self.valueAfterScheme(token)
                 let chars = CodePoints.characters(value)
                 if chars.count >= 3, chars[0] == "T", chars[1] == "G" || chars[1] == "H", isDigit(chars[2]) {
                     value = CodePoints.string(chars: chars, 2, chars.count)
                 }
-                emitMarker("(\(value))", .morph(token))
+                emitMarker("(\(value))", MorphologyCode.parse(token).map { ScriptureText.Attribute.morph($0) }, gate: GateKind.morphMarker)
             }
         }
+    }
+
+    /// A word's span attribute: its lexical data parsed from `lemma` and `morph` as OSIS writes them.
+    public static func wordAttribute(lemma: String?, morph: String?) -> ScriptureText.Attribute {
+        ScriptureText.Attribute.word(LexicalData.parse(lemma: lemma, morph: morph))
     }
 
     // MARK: Footnotes
@@ -311,6 +372,7 @@ public final class ScriptureTextBuilder {
     /// Ends the note. When `show` is true and it has text or references, it is recorded and its marker ("n", or "x"
     /// for a cross-reference) is written, joined to the word before it.
     public func finishNote(id: String, kind: ScriptureText.Note.Kind, show: Bool) {
+        let gateKind = kind == ScriptureText.Note.Kind.crossReference ? GateKind.crossReferenceMarker : GateKind.footnoteMarker
         guard let note = activeNote else { return }
         activeNote = nil
         glue = false                             // a note is a word boundary
@@ -318,14 +380,30 @@ public final class ScriptureTextBuilder {
         guard show, !note.text.isEmpty || !note.references.isEmpty else { return }
         notes.append(ScriptureText.Note(id: id, text: note.text, references: note.references, kind: kind))
 
+        let numberWaiting = pendingVerse != nil && options.verseNumbers && headingDepth == 0
+        flushingForNote = true
+        if needsBreak { noteSpentBreaks = gateKind }
         beginContent(allowVerseMarker: true)
+        flushingForNote = false
+        let gateStart = length
+        // The number only: a line end before it belongs to what follows, and a space before it is settled by the cut.
+        if numberWaiting && pendingVerse == nil, let number = verseStart, gateStart > number {
+            verseNumberOnlyFor = Gate(start: number, length: gateStart - number, kind: gateKind)
+        }
         // D37: the marker is joined to the word before it, never after a space.
         if length > 0, let last = lastScalar, !Self.isMarkupSpace(last) {
             append("\u{2060}")
+        } else if length > 0, let earlier = verseNumberOnlyFor, let last = lastScalar, Self.isMarkupSpace(last) {
+            // The verse opened with another note: with that note hidden this marker follows the verse number, joined to it.
+            append("\u{2060}")
+            let without = earlier.kind == GateKind.crossReferenceMarker ? GateKind.withoutCrossReferences : GateKind.withoutFootnotes
+            gates.append(Gate(start: length - 1, length: 1, kind: without))
         }
         let start = length
         append(kind == .crossReference ? "x" : "n")
         spans.append(ScriptureText.Span(start: start, length: length - start, attribute: ScriptureText.Attribute.footnote(id: id)))
+        gates.append(Gate(start: gateStart, length: length - gateStart, kind: gateKind))
+        lastMarkerGate = gateKind
         lastAppendWasFootnoteMarker = true
         extendable = nil
     }
@@ -338,10 +416,24 @@ public final class ScriptureTextBuilder {
 
     // MARK: Finish
 
-    public func finish() -> ScriptureText {
+    private func finish() -> ScriptureText {
         endVerse()
-        // The model puts the spans in its order (outer spans first where two start together, ScriptureText.ordered).
-        return ScriptureText(text: text.text, spans: spans.elements(), verses: verses.elements(), notes: notes.elements(), words: words.elements())
+        // The model's order: by start, the longer first, and of two over the same text the outer first. Spans are written as
+        // they close, the inner first, so of two over the same text the one written later goes first.
+        let ordered = spans.elements().enumerated().sorted { a, b in
+            if a.element.start != b.element.start { return a.element.start < b.element.start }
+            if a.element.length != b.element.length { return a.element.length > b.element.length }
+            return a.offset > b.offset
+        }.map { $0.element }
+        return ScriptureText(text: text.text, spans: ordered, verses: verses.elements(), notes: notes.elements(), words: words.elements())
+    }
+
+    /// The text parsed once: everything any reader's option shows, with its gates and verse breaks.
+    public func finishParsed() -> ParsedText {
+        while !openGates.isEmpty { endGate() }
+        let model = finish()
+        let ordered = gates.elements().sorted { a, b in a.start != b.start ? a.start < b.start : a.length > b.length }
+        return ParsedText(full: model, gates: ordered, verseBreaks: verseBreaks.elements())
     }
 
     // MARK: Writing
@@ -353,6 +445,7 @@ public final class ScriptureTextBuilder {
         lastScalar = CodePoints.last(s)
         endsWithNewline = lastScalar == 0x0A
         if headingDepth == 0 { contentEnd = length }
+        if openGates.isEmpty { headingOffEndPending = false }
         lastAppendWasFootnoteMarker = false
         spaceAfterNote = false
     }
@@ -360,20 +453,53 @@ public final class ScriptureTextBuilder {
     private func flushPending() {
         if needsBreak {
             let afterHeading = length == lastHeadingEnd
+            let afterHeadingOff = length == lastUngatedHeadingEnd || headingOffEndPending
             if length > 0 && !endsWithNewline { append("\n") }
-            if breakCount >= 2, length > 0, !afterHeading { append("\n") }
+            // A blank line, as it falls with headings shown and with them hidden; one that falls only one way is gated.
+            // Inside a heading gate the text is not there with headings hidden: their count carries on past it.
+            let inHeadingGate = !openGates.isEmpty
+            let blank = breakCount >= 2 && length > 0 && !afterHeading
+            let blankHeadingsOff = !inHeadingGate && breakCountHeadingsOff >= 2 && length > 0 && !afterHeadingOff
+            if blank {
+                append("\n")
+                if inHeadingGate || breakCountWithoutHeadings < 2 || !blankHeadingsOff {
+                    gates.append(Gate(start: length - 1, length: 1, kind: GateKind.heading))
+                }
+            } else if blankHeadingsOff {
+                append("\n")
+                gates.append(Gate(start: length - 1, length: 1, kind: GateKind.withoutHeadings))
+            } else if !flushingForNote && !inHeadingGate, let kind = noteSpentBreaks,
+                      breakCountNotesHidden >= 2 && length > 0 && !afterHeading {
+                append("\n")
+                let without = kind == GateKind.crossReferenceMarker ? GateKind.withoutCrossReferences : GateKind.withoutFootnotes
+                gates.append(Gate(start: length - 1, length: 1, kind: without))
+            }
             needsBreak = false
             breakCount = 0
+            breakCountWithoutHeadings = 0
+            if !inHeadingGate { breakCountHeadingsOff = 0 }
             pendingSpace = false
         } else if pendingSpace {
-            if length > 0 && !endsWithNewline { append(" ") }
+            if length > 0 && !endsWithNewline {
+                append(" ")
+                if verseSpacePending { verseBreaks.append(length - 1) }
+            }
             pendingSpace = false
+        }
+        verseSpacePending = false
+        // Any text but a note's marker spends the breaks however the notes are shown.
+        if !flushingForNote {
+            breakCountNotesHidden = 0
+            noteSpentBreaks = nil
         }
     }
 
     /// Called before any content is appended. Settles breaks, starts block spans (so a poetry line or list item
     /// includes its verse marker), writes the pending verse marker, then starts inline spans (so words do not).
     private func beginContent(allowVerseMarker: Bool) {
+        if !openGates.isEmpty {
+            for index in openGates.indices where openGates[index].start < 0 { openGates[index].start = length }
+        }
         flushPending()
         startWaiting(block: true)
         if allowVerseMarker && headingDepth == 0 { emitVerseMarkerIfPending() }
@@ -409,9 +535,11 @@ public final class ScriptureTextBuilder {
         }
         spaceAfterNote = false
         beginContent(allowVerseMarker: true)
+        verseNumberOnlyFor = nil                 // the verse has text of its own
         // D37: punctuation glued after a footnote marker stays with it.
         if lastAppendWasFootnoteMarker, let first = run.first, Self.isPunctuation(first) {
             append("\u{2060}")
+            gates.append(Gate(start: length - 1, length: 1, kind: lastMarkerGate))
         }
         let start = length
         append(CodePoints.string(run))
@@ -422,12 +550,19 @@ public final class ScriptureTextBuilder {
     /// A marker run (Strong's number, morph code) with its own span. A marker inside a word ends its anchor's range:
     /// text glued after the marker (`God<2316>'s`) keeps the word's index but is not covered, so a range never
     /// includes marker text and the index stays option-independent.
-    private func emitMarker(_ marker: String, _ attribute: ScriptureText.Attribute) {
+    private func emitMarker(_ marker: String, _ attribute: ScriptureText.Attribute?, gate: GateKind) {
+        let numberWaiting = pendingVerse != nil && options.verseNumbers && headingDepth == 0
         beginContent(allowVerseMarker: true)
         let start = length
+        // A verse that opens with markers only (USFM's placeholder words) shows its number only if something else follows.
+        if numberWaiting && pendingVerse == nil, let number = verseStart, start > number {
+            verseNumberOnlyFor = Gate(start: number, length: start - number, kind: gate)
+        }
         append(marker)
-        spans.append(ScriptureText.Span(start: start, length: length - start, attribute: attribute))
-        extendable = nil
+        if let attribute { spans.append(ScriptureText.Span(start: start, length: length - start, attribute: attribute)) }
+        gates.append(Gate(start: start, length: length - start, kind: gate))
+        // A word's anchor runs on over a marker inside it (`God<2316>'s` is "God's"); `ParsedText.present` ends it at the marker
+        // when the marker is shown.
     }
 
     // MARK: Word anchors (D35)
@@ -546,4 +681,10 @@ private final class ActiveNote {
         self.references = references
         self.spaced = spaced
     }
+}
+
+/// A heading gate begun: its start is -1 until its first content.
+private struct OpenGate {
+    var kind: GateKind
+    var start: Int
 }

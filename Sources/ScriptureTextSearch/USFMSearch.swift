@@ -39,12 +39,11 @@ public enum USFMSearch {
     @discardableResult
     public static func buildIndex(for bible: USFMBible, progress: ((Double) -> Void)? = nil) -> ScriptureSearchIndex {
         let builder = ScriptureSearchIndex.Builder()
-        var options = USFMParser.Options()
-        options.headings = false
-        options.footnotes = false
-        options.crossReferences = false
-        options.strongsMarkers = false
-        options.morphMarkers = false
+        // The words of the text alone: no headings, notes or markers (a Strong's number is found by its word's data).
+        var plain = Presentation()
+        plain.headings = false
+        plain.footnotes = false
+        plain.crossReferences = false
         // the books in the versification's order, which is reading order
         var files: [IndexedBook] = []
         for file in bible.books {
@@ -54,8 +53,8 @@ public enum USFMSearch {
         var done = 0
         for entry in files {
             for chapter in entry.file.chapters {
-                if let text = bible.chapter(book: entry.file.osisID, chapter: chapter, options: options) {
-                    builder.add(book: entry.index, chapter: chapter, text: text)
+                if let parsed = bible.chapter(book: entry.file.osisID, chapter: chapter) {
+                    builder.add(book: entry.index, chapter: chapter, text: parsed.present(plain))
                 }
             }
             done += 1

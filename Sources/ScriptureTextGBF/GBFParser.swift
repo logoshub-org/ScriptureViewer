@@ -53,17 +53,16 @@ public struct GBFParser: Sendable {
         self.profile = profile
     }
 
-    /// A chapter of verse-keyed entries, as one stream. Verse 0 is the introduction. A commentary
-    /// shows one verse per line.
-    public func parse(_ entries: [ChapterEntries.Entry], identity: PassageIdentity? = nil) -> ScriptureText {
-        var chapterOptions = options
-        if profile == .commentary { chapterOptions.versePerLine = true }
+    /// A chapter of verse-keyed entries, as one stream, to be `present`ed for a reader's options (plan D269). Verse 0 is the
+    /// introduction. A commentary shows one verse per line whatever the reader chose, so its verse breaks are line ends already.
+    public func parse(_ entries: [ChapterEntries.Entry], identity: PassageIdentity? = nil) -> ParsedText {
         let converted = entries.map { OSISParser.VerseEntry(verse: $0.verse, osis: Self.osis(from: $0.text, lineBreaks: lineBreaks)) }
-        return OSISParser(options: chapterOptions, profile: profile).parse(converted, identity: identity)
+        let parsed = OSISParser(options: options, profile: profile).parse(converted, identity: identity)
+        return profile == .commentary ? parsed.withVersesOnTheirOwnLines() : parsed
     }
 
     /// One entry with no verse around it.
-    public func parse(_ entry: String) -> ScriptureText {
+    public func parse(_ entry: String) -> ParsedText {
         OSISParser(options: options, profile: profile).parse(osis: Self.osis(from: entry, lineBreaks: lineBreaks))
     }
 

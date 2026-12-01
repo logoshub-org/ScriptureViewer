@@ -14,10 +14,11 @@ import ScriptureTextTestSupport
 /// USFM markup the KJV cross-check does not reach (plan Track V4).
 struct USFMParserTests {
 
-    private func parse(_ usfm: String, _ configure: (inout USFMParser.Options) -> Void = { _ in }) -> ScriptureText {
-        var options = USFMParser.Options()
-        configure(&options)
-        return USFMParser(options: options).parse(usfm)
+    /// The text parsed and presented for the reader's options as `configure` sets them (plan D269).
+    private func parse(_ usfm: String, _ configure: (inout Presentation) -> Void = { _ in }) -> ScriptureText {
+        var shown = Presentation()
+        configure(&shown)
+        return USFMParser().parse(usfm).present(shown)
     }
 
     private func spans(_ text: ScriptureText, _ match: (ScriptureText.Attribute) -> Bool) -> [String] {
@@ -125,14 +126,14 @@ struct USFMParserTests {
         let usfm = "\\c 1\n\\p\n\\v 1 In the \\w beginning|strong=\"H7225\"\\w* \\w God|strong=\"H0430,H1234\" x-morph=\"He,Ncmpa\"\\w* \\w created|lemma=\"bara\"\\w*."
         let text = parse(usfm)
         let words = text.spans.compactMap { span -> String? in
-            if case .word(let lemma, _) = span.attribute { return lemma }
+            if case .word(let data) = span.attribute { return data.lemmaText }
             return nil
         }
-        #expect(words == ["strong:H7225", "strong:H0430 strong:H1234", "lemma.usfm:bara"])
-        #expect(text.spans.contains { $0.attribute == .word(lemma: "strong:H0430 strong:H1234", morph: "He,Ncmpa") })
+        #expect(words == ["strong:H7225", "strong:H430 strong:H1234", "lemma.usfm:bara"])
+        #expect(text.spans.contains { $0.attribute == .word(LexicalData.parse(lemma: "strong:H0430 strong:H1234", morph: "He,Ncmpa")) })
         #expect(text.text == "1In the beginning God created.")
         #expect(text.words.map { text.substring(utf16Start: $0.start, length: $0.length) } == ["In", "the", "beginning", "God", "created"])
-        let marked = parse(usfm) { $0.strongsMarkers = true }
+        let marked = parse(usfm) { $0.strongs = true }
         #expect(marked.text == "1In the beginning<7225> God<0430><1234> created.", "a lexical form is not a Strong's marker")
     }
 
@@ -144,7 +145,7 @@ struct USFMParserTests {
         #expect(plain.text == "16Many of the sons, God.")
         #expect(plain.words.map { plain.substring(utf16Start: $0.start, length: $0.length) } == ["Many", "of", "the", "sons", "God"])
         #expect(plain.spans.filter { if case .word = $0.attribute { return true }; return false }.count == 3)
-        let marked = parse(usfm) { $0.strongsMarkers = true }
+        let marked = parse(usfm) { $0.strongs = true }
         #expect(marked.text == "16<2532> Many<4183> of the<3588> sons, <3588> God<2316>.")
         #expect(marked.isStructurallyConsistent)
     }
@@ -188,10 +189,10 @@ struct USFMParserTests {
         #expect(book.code == "GEN" && book.shortName == "Genesis" && book.longName == "The First Book of Moses")
         #expect(book.abbreviation == "Gen" && book.chapterLabel == "Chapter")
         #expect(book.chapters == [1, 2])
-        let first = try #require(USFMParser().parse(book, chapter: 1))
+        let first = try #require(USFMParser().parse(book, chapter: 1)?.full)
         #expect(first.text == "Genesis\n1In the beginning.", "chapter 1 carries the title, not the label for every chapter")
         #expect(first.spans.first?.attribute == .block(.mt))
-        let second = try #require(USFMParser().parse(book, chapter: 2))
+        let second = try #require(USFMParser().parse(book, chapter: 2)?.full)
         #expect(second.text == "Two\n1Thus.", "a chapter's own label is its heading")
         #expect(USFMParser().parse(book, chapter: 3) == nil)
         #expect(USFMBook("\\p no id") == nil)
@@ -200,7 +201,7 @@ struct USFMParserTests {
     @Test func identityIsCarried() throws {
         let book = try #require(USFMBook("\\id JHN\n\\c 3\n\\p\n\\v 16 For God so loved."))
         let identity = PassageIdentity(work: "KJV-USFM", versification: "English", book: "John", chapter: 3)
-        let text = try #require(USFMParser().parse(book, chapter: 3, identity: identity))
+        let text = try #require(USFMParser().parse(book, chapter: 3, identity: identity)?.present(Presentation()))
         #expect(text.identity == identity)
         #expect(text.reference(for: text.words[0])?.osisVerse == "John.3.16")
     }

@@ -28037,7 +28037,7 @@ Rom. 3:23 and Jn 3:16 none
 # thml 10
 utf16=57 verses=0 spans=5 words=0 notes=0
 S strongs:strong:G1722 3 6
-S strongs:strong:H07225 24 7
+S strongs:strong:H7225 24 7
 S morph:robinson:N-DSF 31 7
 S italic 43 3
 S small 52 5
@@ -28048,13 +28048,13 @@ V 1 0 59 1
 V 2 60 59 2
 S verseNumber:1 0 1
 S strongs:strong:G1722 5 6
-S strongs:strong:H07225 26 7
+S strongs:strong:H7225 26 7
 S morph:robinson:N-DSF 33 7
 S italic 45 3
 S small 54 5
 S verseNumber:2 60 1
 S strongs:strong:G1722 65 6
-S strongs:strong:H07225 86 7
+S strongs:strong:H7225 86 7
 S morph:robinson:N-DSF 93 7
 S italic 105 3
 S small 114 5

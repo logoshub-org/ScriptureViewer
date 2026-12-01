@@ -6,17 +6,17 @@ verses: 3
   2  46+39  [Word was with them; he rose⏎and walked.]
   3  86+55  [Friends—neighbours, and all the town's people & …]
 spans: 11
-  0+10  word(lemma: strong:H0430, morph: nil)  [The keeper]
-  11+4  word(lemma: strong:H0559, morph: strongMorph:TH8799)  [said]
+  0+10  word(lemma: strong:H430, morph: nil)  [The keeper]
+  11+4  word(lemma: strong:H559, morph: strongMorph:TH8799)  [said]
   17+4  italic  [Open]
   22+8  word(lemma: strong:H1234, morph: nil)  [the gate]
   35+4  divineName  [LORD]
   46+4  word(lemma: strong:G3056 strong:G2316, morph: robinson:N-NSM)  [Word]
   51+3  word(lemma: strong:G1510, morph: robinson:V-IAI-3S)  [was]
   66+2  word(lemma: strong:G846, morph: nil)  [he]
-  86+7  word(lemma: strong:H0001, morph: nil)  [Friends]
-  94+10  word(lemma: strong:H0002, morph: nil)  [neighbours]
-  110+3  word(lemma: strong:H0003, morph: nil)  [all]
+  86+7  word(lemma: strong:H1, morph: nil)  [Friends]
+  94+10  word(lemma: strong:H2, morph: nil)  [neighbours]
+  110+3  word(lemma: strong:H3, morph: nil)  [all]
 words: 25
   1.0  0+3  The
   1.1  4+6  keeper

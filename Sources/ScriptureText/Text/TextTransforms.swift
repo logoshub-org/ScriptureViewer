@@ -42,30 +42,38 @@ public struct TextTransforms: Equatable, Sendable {
         var result: [Int] = []
         var afterGreek = false      // the previous scalar was Greek or Coptic (or an accent dropped after one)
         for v in CodePoints.of(text) {
-            if v >= 0x0590, v <= 0x05C4 {
-                if !hebrewPoints, Self.isHebrewPoint(v) { continue }
-                if !hebrewCantillation, Self.isHebrewCantillation(v) { continue }
-            }
-            guard !greekAccents else { result.append(v); continue }
-
-            // Marks that only mean "accent" when they sit on a Greek letter: a
-            // Latin é, or an apostrophe in English text, must survive.
-            if Self.isCombiningAccent(v) || v == 0x2019 {
-                if afterGreek { continue }
-                result.append(v)
-                continue
-            }
-            // Characters that exist only as Greek accents.
-            if Self.isStandaloneAccent(v) { continue }
-
-            if Self.isPrecomposedGreek(v) {
-                result.append(Self.baseLetter(of: v))
-            } else {
-                result.append(v)
-            }
-            afterGreek = Self.isGreekish(v)
+            let changed = transformed(v, afterGreek: afterGreek)
+            afterGreek = greekState(after: v, afterGreek: afterGreek)
+            if changed >= 0 { result.append(changed) }
         }
         return CodePoints.string(result)
+    }
+
+    /// What `v` becomes, given whether the scalar before it was Greek: itself, another scalar (a precomposed Greek letter's
+    /// base), or -1 when it is taken out. One scalar at a time, so a parsed text can be presented without parsing it again.
+    public func transformed(_ v: Int, afterGreek: Bool) -> Int {
+        if v >= 0x0590, v <= 0x05C4 {
+            if !hebrewPoints, Self.isHebrewPoint(v) { return -1 }
+            if !hebrewCantillation, Self.isHebrewCantillation(v) { return -1 }
+        }
+        guard !greekAccents else { return v }
+        // Marks that only mean "accent" when they sit on a Greek letter: a Latin é, or an apostrophe in English text, must survive.
+        if Self.isCombiningAccent(v) || v == 0x2019 { return afterGreek ? -1 : v }
+        // Characters that exist only as Greek accents.
+        if Self.isStandaloneAccent(v) { return -1 }
+        return Self.isPrecomposedGreek(v) ? Self.baseLetter(of: v) : v
+    }
+
+    /// Whether the scalar after `v` follows a Greek letter: unchanged over a Hebrew mark taken out and over accents, set by
+    /// any other scalar.
+    public func greekState(after v: Int, afterGreek: Bool) -> Bool {
+        if v >= 0x0590, v <= 0x05C4 {
+            if !hebrewPoints, Self.isHebrewPoint(v) { return afterGreek }
+            if !hebrewCantillation, Self.isHebrewCantillation(v) { return afterGreek }
+        }
+        guard !greekAccents else { return afterGreek }
+        if Self.isCombiningAccent(v) || v == 0x2019 || Self.isStandaloneAccent(v) { return afterGreek }
+        return Self.isGreekish(v)
     }
 
     // MARK: Hebrew

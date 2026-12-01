@@ -34,26 +34,33 @@ struct GoldenFixture: Decodable {
         var hebrewPoints: Bool?
         var hebrewCantillation: Bool?
 
+        /// The module's settings for this run: variants, verse numbers, quotation marks.
         var options: OSISParser.Options {
             var o = OSISParser.Options()
-            if let headings { o.headings = headings }
-            if let redLetter { o.redLetter = redLetter }
-            if let footnotes { o.footnotes = footnotes }
-            if let crossReferences { o.crossReferences = crossReferences }
-            if let versePerLine { o.versePerLine = versePerLine }
-            if let strongsMarkers { o.strongsMarkers = strongsMarkers }
-            if let morphMarkers { o.morphMarkers = morphMarkers }
             if let verseNumbers { o.verseNumbers = verseNumbers }
             if let quoteMarks { o.quoteMarks = quoteMarks }
-            if let greekAccents { o.greekAccents = greekAccents }
-            if let hebrewPoints { o.hebrewPoints = hebrewPoints }
-            if let hebrewCantillation { o.hebrewCantillation = hebrewCantillation }
             switch variants {
             case "secondary": o.variants = .secondary
             case "all": o.variants = .all
             default: break
             }
             return o
+        }
+
+        /// The reader's options for this run (plan D269), with the parser's old defaults: headings, notes and red letter
+        /// shown, markers hidden, accents and points kept.
+        var presentation: Presentation {
+            var p = Presentation()
+            if let headings { p.headings = headings }
+            if let redLetter { p.redLetter = redLetter }
+            if let footnotes { p.footnotes = footnotes }
+            if let crossReferences { p.crossReferences = crossReferences }
+            if let versePerLine { p.versePerLine = versePerLine }
+            if let strongsMarkers { p.strongs = strongsMarkers }
+            if let morphMarkers { p.morphology = morphMarkers }
+            p.transforms = TextTransforms(greekAccents: greekAccents ?? true, hebrewPoints: hebrewPoints ?? true,
+                                          hebrewCantillation: hebrewCantillation ?? true)
+            return p
         }
     }
 
@@ -82,7 +89,7 @@ struct GoldenFixture: Decodable {
     }
 
     func parse(_ run: Run) -> ScriptureText {
-        OSISParser(options: run.options, profile: contentProfile).parse(verseEntries, identity: identity)
+        OSISParser(options: run.options, profile: contentProfile).parse(verseEntries, identity: identity).present(run.presentation)
     }
 }
 
@@ -156,10 +163,10 @@ enum GoldenDump {
         case .bold: return "bold"
         case .italic: return "italic"
         case .divineName: return "divineName"
-        case .strongs(let k): return "strongs(\(k))"
-        case .morph(let k): return "morph(\(k))"
-        case .word(let lemma, let morph):
-            return "word(lemma: \(lemma ?? "nil"), morph: \(morph ?? "nil"))"
+        case .strongs(let number): return "strongs(\(number.token))"
+        case .morph(let code): return "morph(\(code.token))"
+        case .word(let data):
+            return "word(lemma: \(data.lemmaText ?? "nil"), morph: \(data.morphText ?? "nil"))"
         case .footnote(let id): return "footnote(\(id))"
         case .link(let target): return "link(\(target))"
         }

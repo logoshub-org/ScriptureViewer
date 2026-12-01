@@ -1,5 +1,5 @@
 {
-  "originHash" : "6d11b8e960622fe0153e7708339f4557bfda5cc4a40152796d4f859a8e3bca7e",
+  "originHash" : "d8d70955e5de5dba93aa70d1937291559384978788d76020cfe922a733d4dac0",
   "pins" : [
     {
       "identity" : "skip",
@@ -53,6 +53,15 @@
       "state" : {
         "revision" : "fc58e058f3d25675e047a758281c39dba5d52570",
         "version" : "1.7.2"
+      }
+    },
+    {
+      "identity" : "swordkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/logoshub-org/SwordKit",
+      "state" : {
+        "revision" : "cfc0f32af121db7d5e628712071f68041c59b95e",
+        "version" : "0.2.0"
       }
     }
   ],

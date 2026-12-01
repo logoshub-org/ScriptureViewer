@@ -74,7 +74,7 @@ final class ScriptureModuleSourceTests: XCTestCase {
 		XCTAssertEqual(model.identity?.work, "YLT")
 		let italic = model.spans.filter { $0.attribute == .italic }.compactMap { model.substring(utf16Start: $0.start, length: $0.length) }
 		XCTAssertEqual(italic, ["is"])
-		XCTAssertTrue(model.spans.contains { $0.attribute == .strongs("strong:G4151") } == false, "markers are off by default")
+		XCTAssertTrue(model.spans.contains { $0.attribute == .strongs(StrongsNumber.parse("strong:G4151")!) } == false, "markers are off by default")
 		XCTAssertNil(source(nil, ["x"]).chapter(module: "T", reference: "Gen 1", display: .init()))
 		XCTAssertNil(source(ScriptureModuleFacts(name: "T"), nil).chapter(module: "T", reference: "Gen 1", display: .init()))
 	}
@@ -85,7 +85,7 @@ final class ScriptureModuleSourceTests: XCTestCase {
 		display.strongs = true
 		let model = try XCTUnwrap(source(gbf, ["", "Духа<WG4151> там"]).chapter(module: "RusVZh", reference: "Matt 1", display: display))
 		XCTAssertEqual(model.text, "1Духа<4151> там")
-		XCTAssertTrue(model.spans.contains { $0.attribute == .strongs("strong:G4151") })
+		XCTAssertTrue(model.spans.contains { $0.attribute == .strongs(StrongsNumber.parse("strong:G4151")!) })
 	}
 
 	func testOneVerseIsParsedByItsSourceTypeWithoutANumber() throws {
@@ -100,18 +100,19 @@ final class ScriptureModuleSourceTests: XCTestCase {
 		XCTAssertEqual(source(gbf, ["", "a <FI>word<Fi>"]).verse(module: "YLT", chapterReference: "Gen 1", verse: 1, display: .init())?.text, "a word")
 	}
 
-	func testPreferencesBecomeParserOptions() {
+	/// The conf decides the parser's options; the reader's preferences, through the conf's filters, the presentation (plan D269).
+	func testTheConfBecomesParserOptionsAndPreferencesThePresentation() {
 		var display = ScriptureDisplayOptions()
 		display.headings = true
 		display.strongs = true
 		display.versePerLine = true
 		display.crossReferences = true
 		let facts = ScriptureModuleFacts(name: "X", osisQToTick: false, declaresGreekAccents: true)
-		let o = ScriptureModuleSource.parserOptions(facts: facts, display: display)
-		XCTAssertTrue(o.headings && o.strongsMarkers && o.versePerLine && o.crossReferences)
-		XCTAssertFalse(o.redLetter || o.footnotes || o.morphMarkers)
-		XCTAssertFalse(o.quoteMarks, "OSISqToTick=false in the conf")
-		XCTAssertFalse(o.greekAccents, "preference off and the module declares the filter")
-		XCTAssertTrue(o.hebrewPoints && o.hebrewCantillation, "filters the module does not declare are never applied")
+		XCTAssertFalse(ScriptureModuleSource.parserOptions(facts: facts).quoteMarks, "OSISqToTick=false in the conf")
+		let p = ScriptureModuleSource.presentation(facts: facts, display: display)
+		XCTAssertTrue(p.headings && p.strongs && p.versePerLine && p.crossReferences)
+		XCTAssertFalse(p.redLetter || p.footnotes || p.morphology)
+		XCTAssertFalse(p.transforms.greekAccents, "preference off and the module declares the filter")
+		XCTAssertTrue(p.transforms.hebrewPoints && p.transforms.hebrewCantillation, "filters the module does not declare are never applied")
 	}
 }

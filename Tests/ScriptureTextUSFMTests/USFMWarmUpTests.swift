@@ -16,9 +16,9 @@ struct USFMWarmUpTests {
     @Test func theBookParsesToWhatAChapterHas() throws {
         let book = try #require(USFMBook(USFMParser.warmUpBook))
         #expect(book.code == "PSA" && book.chapters == [1])
-        var options = USFMParser.Options()
-        options.strongsMarkers = true
-        let model = try #require(USFMParser(options: options).parse(book, chapter: 1))
+        var shown = Presentation()
+        shown.strongs = true
+        let model = try #require(USFMParser().parse(book, chapter: 1)?.present(shown))
         #expect(model.verses.count == 3)
         #expect(model.verses.contains { $0.lastVerse == 3 })
         #expect(model.notes.count == 2)

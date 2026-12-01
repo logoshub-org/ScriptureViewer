@@ -1,0 +1,51 @@
+{
+ "description": "Parsing once (plan D269): the cases the local corpus found. Verse 2 is only a note; a heading follows a paragraph end and leads into a paragraph; verse 4 opens with a pre-verse paragraph; a marker sits inside a word (God's); verse 5 opens with a note; a cross-reference ends verse 6.",
+ "identity": {
+  "work": "Sample",
+  "versification": "KJV",
+  "book": "Tale",
+  "chapter": 1
+ },
+ "entries": [
+  [
+   1,
+   "<div type=\"paragraph\" sID=\"p1\"/><w lemma=\"strong:H0430\" morph=\"robinson:N-NSM\">God</w>'s <w lemma=\"strong:H1254\">word</w> came first.<div type=\"paragraph\" eID=\"p1\"/>"
+  ],
+  [
+   2,
+   "<note type=\"translation\" placement=\"foot\">Some copies add a second verse here.</note> <div type=\"x-p\" eID=\"p0\"/>"
+  ],
+  [
+   3,
+   "<div type=\"section\" sID=\"s1\"/><title>A heading</title><div type=\"paragraph\" sID=\"p2\"/>The third verse begins a section.<div type=\"paragraph\" eID=\"p2\"/><div type=\"section\" eID=\"s1\"/>"
+  ],
+  [
+   4,
+   "<div type=\"x-milestone\" subType=\"x-preverse\" sID=\"pv1\"/><div sID=\"p3\" type=\"x-p\"/> <div type=\"x-milestone\" subType=\"x-preverse\" eID=\"pv1\"/>The fourth verse starts a paragraph."
+  ],
+  [
+   5,
+   "<note type=\"study\" placement=\"foot\">A note before any word.</note> The fifth verse follows its note."
+  ],
+  [
+   6,
+   "The sixth verse ends with a reference.<note type=\"crossReference\" osisRef=\"Tale.1.6\"><reference osisRef=\"Tale.2.1\">Tale 2:1</reference></note>"
+  ]
+ ],
+ "runs": [
+  {
+   "name": "default"
+  },
+  {
+   "name": "bare",
+   "headings": false,
+   "footnotes": false,
+   "crossReferences": false
+  },
+  {
+   "name": "markers",
+   "strongsMarkers": true,
+   "morphMarkers": true
+  }
+ ]
+}

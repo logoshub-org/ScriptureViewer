@@ -29,11 +29,12 @@ struct TapTargetTests {
         #expect(m.tapTarget(atUTF16Offset: 500) == nil)
     }
 
-    @Test func aStrongsTokenFromOSISIsTheKeyAndTheContextSaysWhere() throws {
-        let m = model([.init(start: 18, length: 6, attribute: .strongs("strong:H0430"))])
+    @Test func aStrongsNumberIsTheKeyAndTheContextSaysWhere() throws {
+        let m = model([.init(start: 18, length: 6, attribute: .strongs(StrongsNumber.parse("strong:H0430")!))])
         let t = try #require(m.tapTarget(atUTF16Offset: 20))
         #expect(t.kind == .strongs)
-        #expect(t.key == "H0430")
+        #expect(t.key == "H430")
+        #expect(t.strongs == StrongsNumber(language: .hebrew, number: 430))
         #expect(t.attributes["language"] == "Hebrew")
         #expect(t.context.verse == 1)
         #expect(t.context.offset == 20)
@@ -41,9 +42,10 @@ struct TapTargetTests {
     }
 
     @Test func morphKeepsItsScheme() throws {
-        let osis = try #require(model([.init(start: 25, length: 8, attribute: .morph("robinson:T-NSF"))]).tapTarget(atUTF16Offset: 26))
+        let osis = try #require(model([.init(start: 25, length: 8, attribute: .morph(MorphologyCode.parse("robinson:T-NSF")!))]).tapTarget(atUTF16Offset: 26))
         #expect(osis.kind == .morph && osis.key == "robinson:T-NSF")
         #expect(osis.attributes["code"] == "T-NSF" && osis.attributes["scheme"] == "robinson")
+        #expect(osis.morphology == MorphologyCode(scheme: .robinson, code: "T-NSF"))
     }
 
     @Test func aFootnoteIsLookedUpInTheTextsNotes() throws {
@@ -73,9 +75,11 @@ struct TapTargetTests {
     }
 
     @Test func aWordWithLexicalDataCarriesItAndItsReference() throws {
-        let m = model([.init(start: 4, length: 3, attribute: .word(lemma: "strong:H1", morph: "x:y"))])
+        let m = model([.init(start: 4, length: 3, attribute: .word(LexicalData.parse(lemma: "strong:H1", morph: "x:y")))])
         let t = try #require(m.tapTarget(atUTF16Offset: 5))
         #expect(t.kind == .word && t.attributes["lemma"] == "strong:H1" && t.attributes["morph"] == "x:y")
+        #expect(t.key == "H1" && t.lexicalData?.strongs == [StrongsNumber(language: .hebrew, number: 1)])
+        #expect(t.lexicalData?.morphology == [MorphologyCode(scheme: .other("x"), code: "y")])
         #expect(t.context.wordIndex == 1)
         #expect(t.context.wordReference == WordReference(passage: passage, verse: 1, index: 1))
     }
@@ -83,10 +87,10 @@ struct TapTargetTests {
     @Test func theMostSpecificThingWins() throws {
         // A word, a verse number, a link and a marker all cover offset 5; the marker is chosen.
         let m = model([
-            .init(start: 4, length: 3, attribute: .word(lemma: "strong:H1", morph: nil)),
+            .init(start: 4, length: 3, attribute: .word(LexicalData.parse(lemma: "strong:H1", morph: nil))),
             .init(start: 0, length: 8, attribute: .verseNumber(1)),
             .init(start: 3, length: 5, attribute: .link(target: "sword://A/b")),
-            .init(start: 5, length: 1, attribute: .strongs("strong:H9")),
+            .init(start: 5, length: 1, attribute: .strongs(StrongsNumber.parse("strong:H9")!)),
         ])
         #expect(m.tapTarget(atUTF16Offset: 5)?.kind == .strongs)
         #expect(m.tapTarget(atUTF16Offset: 4)?.kind == .entry)

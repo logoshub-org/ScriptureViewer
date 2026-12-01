@@ -66,36 +66,14 @@ public struct ScriptureSearchQuery: Equatable, Sendable {
     /// A Strong's number's key in an index: its language letter ("H" or "G", or none) and its number without leading zeros
     /// ("strong:H0430" and "H430" are both "H430"; "430" is "430"). Nil for anything that is not a Strong's number.
     public static func strongsKey(_ raw: String) -> String? {
-        let codes = CodePoints.of(raw)
-        var letter = ""
-        var index = 0
-        // after "strong:" and the like
-        var k = 0
-        while k < codes.count {
-            if codes[k] == 0x3A { index = k + 1 }
-            k += 1
-        }
-        if index < codes.count {
-            let c = codes[index]
-            if c == 0x48 || c == 0x68 { letter = "H"; index += 1 }        // H h
-            else if c == 0x47 || c == 0x67 { letter = "G"; index += 1 }   // G g
-        }
-        var digits = 0
-        var seen = false
-        while index < codes.count, codes[index] >= 0x30, codes[index] <= 0x39 {
-            digits = digits * 10 + (codes[index] - 0x30)
-            seen = true
-            index += 1
-        }
-        // a letter after the number (H0430a) is a sense of it; anything else means this is not a Strong's number
-        if !seen { return nil }
-        while index < codes.count {
-            let c = codes[index]
-            let isLetter = (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A)
-            if !isLetter { return nil }
-            index += 1
-        }
-        return letter + String(digits)
+        StrongsNumber.parse(raw).map { strongsKey($0) }
+    }
+
+    /// A Strong's number's key in an index: its language letter and its number, without a suffix (H0430a is a sense of H430).
+    public static func strongsKey(_ number: StrongsNumber) -> String {
+        var key = ""
+        if let language = number.language { key = language == StrongsNumber.Language.hebrew ? "H" : "G" }
+        return key + String(number.number)
     }
 }
 

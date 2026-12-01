@@ -15,12 +15,19 @@ public protocol ScriptureBible {
     var name: String { get }
     /// Its books in order, with their chapters and verses, and its versification system's name and mappings.
     var versification: Versification { get }
-    /// One chapter, parsed with the reader's options and carrying its `PassageIdentity`; nil when the Bible does not
-    /// have it.
-    func chapter(book osisID: String, chapter: Int, display: ScriptureDisplayOptions) -> ScriptureText?
+    /// One chapter, parsed once (everything a reader's option can show) and carrying its `PassageIdentity`; nil when the
+    /// Bible does not have it (plan D269).
+    func chapter(book osisID: String, chapter: Int) -> ParsedText?
+    /// The reader's preferences as this Bible presents them: which accents and points they reach depends on the Bible.
+    func presentation(for display: ScriptureDisplayOptions) -> Presentation
 }
 
 extension ScriptureBible {
+    /// One chapter as the reader's preferences show it.
+    public func chapter(book osisID: String, chapter: Int, display: ScriptureDisplayOptions) -> ScriptureText? {
+        self.chapter(book: osisID, chapter: chapter)?.present(presentation(for: display))
+    }
+
     /// Whether the Bible has this book.
     public func hasBook(_ osisID: String) -> Bool {
         versification.books.contains { $0.osisID == osisID }

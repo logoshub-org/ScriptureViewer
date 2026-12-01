@@ -8,7 +8,7 @@ verses: 4
   4  45+9  [4Αἰγύπτου]
 spans: 10
   0+1  verseNumber(1)  [1]
-  1+3  word(lemma: lemma.LXX:και strong:G2532, morph: packard:C)  [καὶ]
+  1+3  word(lemma: strong:G2532 lemma.LXX:και, morph: packard:C)  [καὶ]
   5+7  word(lemma: strong:G1096, morph: packard:V-AMI-3S)  [ἐγένετο]
   13+2  word(lemma: strong:G1722, morph: nil)  [ἐν]
   16+4  word(lemma: strong:G3588, morph: nil)  [ταῖς]

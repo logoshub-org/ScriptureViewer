@@ -1,0 +1,57 @@
+identity: work=Sample versification=KJV book=Tale chapter=1
+text: 191 UTF-16 units
+  1God's word came first.⏎2‹WJ›n⏎A heading⏎3The third verse begins a section.⏎⏎4The fourth verse starts a paragraph. 5‹WJ›n The fifth verse follows its note. 6The sixth verse ends with a reference.‹WJ›x
+verses: 6
+  1  0+23  [1God's word came first.]
+  2  24+3  [2‹WJ›n]
+  3  38+34  [3The third verse begins a section.]
+  4  74+37  [4The fourth verse starts a paragraph.]
+  5  112+37  [5‹WJ›n The fifth verse follows its note.]
+  6  150+41  [6The sixth verse ends with a reference.‹WJ›x]
+spans: 12
+  0+1  verseNumber(1)  [1]
+  1+3  word(lemma: strong:H430, morph: robinson:N-NSM)  [God]
+  7+4  word(lemma: strong:H1254, morph: nil)  [word]
+  24+1  verseNumber(2)  [2]
+  26+1  footnote(2.1)  [n]
+  28+9  block(s1)  [A heading]
+  38+1  verseNumber(3)  [3]
+  74+1  verseNumber(4)  [4]
+  112+1  verseNumber(5)  [5]
+  114+1  footnote(5.2)  [n]
+  150+1  verseNumber(6)  [6]
+  190+1  footnote(6.3)  [x]
+words: 29
+  1.0  1+5  God's
+  1.1  7+4  word
+  1.2  12+4  came
+  1.3  17+5  first
+  3.0  39+3  The
+  3.1  43+5  third
+  3.2  49+5  verse
+  3.3  55+6  begins
+  3.4  62+1  a
+  3.5  64+7  section
+  4.0  75+3  The
+  4.1  79+6  fourth
+  4.2  86+5  verse
+  4.3  92+6  starts
+  4.4  99+1  a
+  4.5  101+9  paragraph
+  5.0  116+3  The
+  5.1  120+5  fifth
+  5.2  126+5  verse
+  5.3  132+7  follows
+  5.4  140+3  its
+  5.5  144+4  note
+  6.0  151+3  The
+  6.1  155+5  sixth
+  6.2  161+5  verse
+  6.3  167+4  ends
+  6.4  172+4  with
+  6.5  177+1  a
+  6.6  179+9  reference
+notes: 3
+  2.1  footnote  "Some copies add a second verse here."  refs=[]
+  5.2  footnote  "A note before any word."  refs=[]
+  6.3  crossReference  "Tale 2:1"  refs=["Tale.2.1"]

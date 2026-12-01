@@ -86,22 +86,26 @@ package struct ScriptureTextStyler {
 			case .italic:
 				addTraits(.traitItalic, to: result, range: range)
 
-			case .strongs(let key):
+			case .strongs(let number):
 				styleMarker(in: result, range: range, theme: theme, style: theme.styleSheet.lexicalMarker)
-				result.addAttribute(Self.scriptureStrongs, value: key, range: range)
+				result.addAttribute(Self.scriptureStrongs, value: number.token, range: range)
 
-			case .morph(let key):
+			case .morph(let code):
 				styleMarker(in: result, range: range, theme: theme, style: theme.styleSheet.lexicalMarker)
-				result.addAttribute(Self.scriptureMorph, value: key, range: range)
+				result.addAttribute(Self.scriptureMorph, value: code.token, range: range)
 
 			case .footnote(let id):
 				styleMarker(in: result, range: range, theme: theme, style: theme.styleSheet.footnoteMarker)
 				result.addAttribute(Self.scriptureFootnoteID, value: id, range: range)
 
-			case .word(let lemma, let morph):
-				// A word's own lexical data: tappable, but styled as ordinary text.
-				if let lemma { result.addAttribute(Self.scriptureStrongs, value: lemma, range: range) }
-				if let morph { result.addAttribute(Self.scriptureMorph, value: morph, range: range) }
+			case .word(let data):
+				// A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269).
+				if let lemma = data.lemmaText { result.addAttribute(Self.scriptureStrongs, value: lemma, range: range) }
+				if let morph = data.morphText { result.addAttribute(Self.scriptureMorph, value: morph, range: range) }
+				if theme.lexicalLinks && (!data.strongs.isEmpty || !data.morphology.isEmpty) {
+					result.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+					result.addAttribute(.underlineColor, value: theme.markerColor, range: range)
+				}
 
 			case .divineName:
 				setDivineNameSize(in: result, range: range, theme: theme)

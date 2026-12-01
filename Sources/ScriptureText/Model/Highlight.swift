@@ -149,49 +149,20 @@ extension ScriptureText {
     /// language), as search highlights: what a Strong's search found, marked in the chapter (plan D76). Leading
     /// zeros do not matter, so `H07225` and `H7225` are the same number.
     public func strongsHits(for number: String) -> [Highlight] {
-        guard let wanted = Self.strongsKey(number) else { return [] }
-        var hits: [Highlight] = []
-        for span in spans {
-            guard case .word(let lemmaOpt, _) = span.attribute, let lemma = lemmaOpt else { continue }
-            var matched = false
-            for token in CodePoints.split(lemma, separator: " ") {
-                guard let key = Self.strongsKey(token) else { continue }
-                if key.digits == wanted.digits && (wanted.language == nil || key.language == nil || key.language == wanted.language) {
-                    matched = true
-                    break
-                }
-            }
-            if matched { hits.append(Highlight(.range(start: span.start, length: span.length), style: .search)) }
-        }
-        return hits
+        guard let wanted = StrongsNumber.parse(trimmedSpaces(number)) else { return [] }
+        return strongsHits(for: wanted)
     }
 
-    /// A Strong's token reduced to its language letter (if any) and its number without leading zeros.
-    /// Accepts `strong:G3056`, `G3056`, `H07225`, `3056`; anything else (a `lemma.TR:` token, a word) is nil.
-    private static func strongsKey(_ raw: String) -> StrongsKey? {
-        let chars = CodePoints.characters(trimmedSpaces(raw))
-        var start = 0
-        var colon = -1
-        var k = 0
-        while k < chars.count {
-            if chars[k] == ":" { colon = k; break }
-            k += 1
+    /// Every word that carries `number` (`StrongsNumber.matches`: a number with no language matches either), as search highlights.
+    public func strongsHits(for number: StrongsNumber) -> [Highlight] {
+        var hits: [Highlight] = []
+        for span in spans {
+            guard case .word(let data) = span.attribute else { continue }
+            if data.strongs.contains(where: { $0.matches(number) }) {
+                hits.append(Highlight(.range(start: span.start, length: span.length), style: .search))
+            }
         }
-        if colon >= 0 {
-            guard CodePoints.string(chars: chars, 0, colon) == "strong" else { return nil }
-            start = colon + 1
-        }
-        var language: String? = nil
-        if start < chars.count, chars[start] == "G" || chars[start] == "H" {
-            language = String(chars[start])
-            start += 1
-        }
-        var end = start
-        while end < chars.count, isDigit(chars[end]) { end += 1 }
-        guard end > start else { return nil }
-        var z = start
-        while z < end, chars[z] == "0" { z += 1 }
-        return StrongsKey(language: language, digits: z == end ? "0" : CodePoints.string(chars: chars, z, end))
+        return hits
     }
 
     private func isBreakOrSpace(atUTF16Offset offset: Int) -> Bool {
@@ -210,9 +181,4 @@ extension ScriptureText {
 struct HitRange {
     var start: Int
     var length: Int
-}
-
-struct StrongsKey {
-    var language: String?
-    var digits: String
 }

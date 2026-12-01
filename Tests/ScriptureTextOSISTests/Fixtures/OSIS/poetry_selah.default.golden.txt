@@ -22,7 +22,7 @@ spans: 18
   169+1  verseNumber(3)  [3]
   195+27  block(q2)  [4and a second, indented one]
   195+1  verseNumber(4)  [4]
-  210+8  word(lemma: strong:H0001, morph: nil)  [indented]
+  210+8  word(lemma: strong:H1, morph: nil)  [indented]
   224+19  block(q2)  [container form line]
   244+21  block(q1)  [second container line]
 words: 47

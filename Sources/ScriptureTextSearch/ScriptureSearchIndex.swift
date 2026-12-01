@@ -103,11 +103,9 @@ public final class ScriptureSearchIndex: @unchecked Sendable {
             r = 0
             while r < text.verses.count { strongsOfRange.append(Set<String>()); r += 1 }
             for span in text.spans {
-                guard case .word(let lemmaOpt, _) = span.attribute, let lemma = lemmaOpt,
+                guard case .word(let data) = span.attribute, !data.strongs.isEmpty,
                       let r = Self.rangeIndex(text.verses, holding: span.start) else { continue }
-                for token in ScriptureSearchText.words(lemma) {
-                    if let key = ScriptureSearchQuery.strongsKey(token) { strongsOfRange[r].insert("#" + key) }
-                }
+                for number in data.strongs { strongsOfRange[r].insert("#" + ScriptureSearchQuery.strongsKey(number)) }
             }
             r = 0
             while r < wordsOfRange.count {

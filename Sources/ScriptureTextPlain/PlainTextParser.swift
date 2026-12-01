@@ -47,18 +47,19 @@ public struct PlainTextParser: Sendable {
         self.profile = profile
     }
 
-    /// One entry: a dictionary article, a devotional, an "about" text.
-    public func parse(_ text: String) -> ScriptureText {
+    /// One entry: a dictionary article, a devotional, an "about" text. Plain text has nothing a reader's option shows or hides,
+    /// so it has no gates (plan D269); its line breaks are the module's, not the reader's.
+    public func parse(_ text: String) -> ParsedText {
         let builder = Builder()
         builder.appendParagraphs(paragraphs(in: text))
-        return builder.finish()
+        return ParsedText(full: builder.finish())
     }
 
     /// A chapter of verse-keyed entries (a plain-text commentary or Bible). Verse 0
     /// is the introduction. With the commentary profile each verse starts with its
     /// number on a line of its own, as the web view shows it; with the chapter
     /// profile the number runs into the text.
-    public func parse(_ entries: [ChapterEntries.Entry], identity: PassageIdentity? = nil) -> ScriptureText {
+    public func parse(_ entries: [ChapterEntries.Entry], identity: PassageIdentity? = nil) -> ParsedText {
         let builder = Builder()
         for entry in entries {
             let body = paragraphs(in: entry.text)
@@ -70,7 +71,7 @@ public struct PlainTextParser: Sendable {
         }
         var result = builder.finish()
         result.identity = identity
-        return result
+        return ParsedText(full: result)
     }
 
     // MARK: Paragraphs

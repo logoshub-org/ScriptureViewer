@@ -25,14 +25,14 @@ extension ScriptureModuleSource {
     /// The samples go through what reading a chapter uses: the OSIS, GBF, ThML and plain-text parsers with their markers, notes, red
     /// letter and links, and then what the viewer asks of a model (copying, the target of a tap, search and Strong's highlights).
     public static func warmUp(rounds: Int = 10) {
-        var options = OSISParser.Options()
-        options.strongsMarkers = true
-        options.morphMarkers = true
-        let osis = OSISParser(options: options, profile: ScriptureContentProfile.chapter)
-        let gbf = GBFParser(options: options, profile: ScriptureContentProfile.commentary)
-        var thmlOptions = ThMLParser.Options(module: "WarmUp")
-        thmlOptions.strongs = true
-        let thml = ThMLParser(options: thmlOptions, profile: ScriptureContentProfile.commentary)
+        let osis = OSISParser(profile: ScriptureContentProfile.chapter)
+        let gbf = GBFParser(profile: ScriptureContentProfile.commentary)
+        let thml = ThMLParser(options: ThMLParser.Options(module: "WarmUp"), profile: ScriptureContentProfile.commentary)
+        // The markers shown, and then hidden: presenting both ways is what a change of option does.
+        var markers = Presentation()
+        markers.strongs = true
+        markers.morphology = true
+        let plainly = Presentation()
         let plain = PlainTextParser(profile: ScriptureContentProfile.chapter)
         var round = 0
         while round < rounds {
@@ -44,11 +44,12 @@ extension ScriptureModuleSource {
                 gbfEntries.append(ChapterEntries.Entry(verse: verse, text: WarmUpSamples.gbf))
                 verse += 1
             }
-            let model = osis.parse(osisEntries, identity: PassageIdentity(work: "WarmUp", versification: "KJV", book: "Ps", chapter: 1))
-            exercise(model)
-            exercise(gbf.parse(ChapterEntries.shown(gbfEntries)))
-            exercise(thml.parse(WarmUpSamples.thml))
-            exercise(plain.parse(WarmUpSamples.plain))
+            let parsed = osis.parse(osisEntries, identity: PassageIdentity(work: "WarmUp", versification: "KJV", book: "Ps", chapter: 1))
+            exercise(parsed.present(markers))
+            _ = parsed.present(plainly)
+            exercise(gbf.parse(ChapterEntries.shown(gbfEntries)).present(markers))
+            exercise(thml.parse(WarmUpSamples.thml).present(markers))
+            exercise(plain.parse(WarmUpSamples.plain).present(plainly))
             round += 1
         }
     }

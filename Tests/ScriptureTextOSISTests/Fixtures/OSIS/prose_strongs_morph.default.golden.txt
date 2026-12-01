@@ -9,8 +9,8 @@ spans: 19
   0+20  block(mt)  [THE BOOK OF THE ROAD]
   21+10  block(cl)  [CHAPTER 1.]
   32+1  verseNumber(1)  [1]
-  33+10  word(lemma: strong:H0430, morph: nil)  [The keeper]
-  44+4  word(lemma: strong:H0559, morph: strongMorph:TH8799)  [said]
+  33+10  word(lemma: strong:H430, morph: nil)  [The keeper]
+  44+4  word(lemma: strong:H559, morph: strongMorph:TH8799)  [said]
   50+13  redLetter  [Open the gate]
   50+4  italic  [Open]
   55+8  word(lemma: strong:H1234, morph: nil)  [the gate]
@@ -22,9 +22,9 @@ spans: 19
   101+1  footnote(2.2)  [n]
   105+2  word(lemma: strong:G846, morph: nil)  [he]
   125+1  verseNumber(3)  [3]
-  126+7  word(lemma: strong:H0001, morph: nil)  [Friends]
-  134+10  word(lemma: strong:H0002, morph: nil)  [neighbours]
-  150+3  word(lemma: strong:H0003, morph: nil)  [all]
+  126+7  word(lemma: strong:H1, morph: nil)  [Friends]
+  134+10  word(lemma: strong:H2, morph: nil)  [neighbours]
+  150+3  word(lemma: strong:H3, morph: nil)  [all]
 words: 25
   1.0  33+3  The
   1.1  37+6  keeper

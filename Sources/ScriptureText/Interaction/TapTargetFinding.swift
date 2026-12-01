@@ -5,7 +5,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Finding the tap target in a text, and reading the token forms the parsers store in spans.
+// Finding the tap target in a text, and reading the link forms the parsers store in spans.
 
 import Foundation
 
@@ -45,21 +45,18 @@ extension ScriptureText {
         guard let span = best?.span else { return nil }
 
         switch span.attribute {
-        case .strongs(let token):
-            return TapLinks.strongs(token, context)
-        case .morph(let token):
-            return TapLinks.morph(token, context)
+        case .strongs(let number):
+            return TapTarget.strongs(number, context: context)
+        case .morph(let code):
+            return TapTarget.morphology(code, context: context)
         case .footnote(let id):
             return TapLinks.footnote(id, in: self, context)
         case .link(let target):
             return TapLinks.link(target, context)
         case .verseNumber(let verse):
             return TapTarget(kind: .verse, key: String(verse), context: context)
-        case .word(let lemma, let morph):
-            var attributes: [String: String] = [:]
-            if let lemma { attributes["lemma"] = lemma }
-            if let morph { attributes["morph"] = morph }
-            return TapTarget(kind: .word, key: lemma ?? morph ?? "", attributes: attributes, context: context)
+        case .word(let data):
+            return TapTarget.word(data, context: context)
         default:
             return nil
         }
@@ -84,29 +81,9 @@ extension ScriptureText {
 
 // MARK: - Reading the forms the parsers store
 
-/// The tokens and links the parsers leave in spans, turned into targets: the markup's own tokens
-/// (`strong:G3056`, `robinson:T-NSF`, a note's id), `osis:` and `passage:` scripture links, and
+/// The notes and links the parsers leave in spans, turned into targets: a note's id, `osis:` and `passage:` scripture links, and
 /// `sword://Work/Key` entry links.
 enum TapLinks {
-
-    static func strongs(_ token: String, _ context: TapContext) -> TapTarget {
-        let afterwards = afterScheme(token)
-        let chars = CodePoints.characters(afterwards)
-        var attributes: [String: String] = [:]
-        if chars.count > 1, chars[0] == "G" || chars[0] == "H", isDigit(chars[1]) {
-            attributes["language"] = chars[0] == "G" ? "Greek" : "Hebrew"
-        } else if let scheme = scheme(of: token) {
-            attributes["scheme"] = scheme
-        }
-        return TapTarget(kind: .strongs, key: trimmedSpaces(afterwards), attributes: attributes, context: context)
-    }
-
-    static func morph(_ token: String, _ context: TapContext) -> TapTarget {
-        var attributes: [String: String] = [:]
-        if let scheme = scheme(of: token) { attributes["scheme"] = scheme }
-        attributes["code"] = afterScheme(token)
-        return TapTarget(kind: .morph, key: token, attributes: attributes, context: context)
-    }
 
     static func footnote(_ id: String, in text: ScriptureText, _ context: TapContext) -> TapTarget {
         var attributes: [String: String] = [:]
@@ -149,11 +126,6 @@ enum TapLinks {
             k += 1
         }
         return nil
-    }
-
-    private static func scheme(of token: String) -> String? {
-        guard let i = colonIndex(token) else { return nil }
-        return CodePoints.string(chars: CodePoints.characters(token), 0, i)
     }
 
     private static func afterScheme(_ token: String) -> String {

@@ -17,9 +17,9 @@ import ScriptureTextGBF
 struct WarmUpTests {
 
     @Test func theSamplesParseToWhatAChapterHas() {
-        var options = OSISParser.Options()
-        options.strongsMarkers = true
-        let osis = OSISParser(options: options).parse([OSISParser.VerseEntry(verse: 1, osis: WarmUpSamples.osis)])
+        var shown = Presentation()
+        shown.strongs = true
+        let osis = OSISParser().parse([OSISParser.VerseEntry(verse: 1, osis: WarmUpSamples.osis)]).present(shown)
         #expect(osis.verses.count == 1)
         #expect(osis.notes.count == 1)
         #expect(osis.words.count > 5)
@@ -27,7 +27,7 @@ struct WarmUpTests {
         #expect(osis.spans.contains { $0.attribute == .divineName })
         #expect(osis.spans.contains { if case .strongs = $0.attribute { true } else { false } })
 
-        let gbf = GBFParser(options: options, profile: .commentary).parse([ChapterEntries.Entry(verse: 1, text: WarmUpSamples.gbf)])
+        let gbf = GBFParser(profile: .commentary).parse([ChapterEntries.Entry(verse: 1, text: WarmUpSamples.gbf)]).present(shown)
         #expect(gbf.notes.count == 1)
         #expect(gbf.spans.contains { $0.attribute == .redLetter })
         #expect(gbf.spans.contains { if case .word = $0.attribute { true } else { false } })

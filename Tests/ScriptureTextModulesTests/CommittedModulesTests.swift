@@ -89,14 +89,13 @@ struct CommittedOSISTests {
 
     @Test func everyChapterOfTheKJVParsesConsistentlyWithAndWithoutMarkers() throws {
         let chapters = try TestModules.files("KJV").chapters()
-        var rich = OSISParser.Options()
-        rich.strongsMarkers = true
-        rich.morphMarkers = true
-        for (label, options) in [("default", OSISParser.Options()), ("markers", rich)] {
-            let parser = OSISParser(options: options)
+        var rich = Presentation()
+        rich.strongs = true
+        rich.morphology = true
+        for (label, shown) in [("default", Presentation()), ("markers", rich)] {
             var problems: [String] = []
             for chapter in chapters {
-                let model = parser.parse(chapter.entries.map { .init(verse: $0.verse, osis: $0.text) })
+                let model = OSISParser().parse(chapter.entries.map { .init(verse: $0.verse, osis: $0.text) }).present(shown)
                 let name = "\(chapter.book.osis) \(chapter.number)"
                 if !model.isStructurallyConsistent { problems.append("\(name): inconsistent spans") }
                 let wordSpans = model.spans.filter { if case .word = $0.attribute { true } else { false } }.count
@@ -116,9 +115,9 @@ struct CommittedOSISTests {
 
     @Test func strongsAndMorphologyMarkersFollowTheirWords() throws {
         let genesis = try #require(try TestModules.files("KJV").chapter(book: "Gen", 1))
-        var options = OSISParser.Options()
-        options.strongsMarkers = true
-        let model = OSISParser(options: options).parse(genesis.entries.map { .init(verse: $0.verse, osis: $0.text) })
+        var shown = Presentation()
+        shown.strongs = true
+        let model = OSISParser().parse(genesis.entries.map { .init(verse: $0.verse, osis: $0.text) }).present(shown)
         #expect(model.text.contains("In the beginning<"), "\(model.text.prefix(120))")
         let strongs = spans(model) { if case .strongs = $0 { true } else { false } }
         #expect(strongs.count > 50)
@@ -140,14 +139,14 @@ struct CommittedGBFTests {
     /// Every chapter of a module: the model has the words of its entries, in order, and a range for each shown verse.
     private func check(_ name: String, profile: ScriptureContentProfile, atLeast minimum: Int) throws {
         let chapters = try TestModules.files(name).chapters()
-        var options = OSISParser.Options()
-        options.footnotes = false
+        var notesOff = Presentation()
+        notesOff.footnotes = false
         var problems: [String] = []
         var checked = 0
         for chapter in chapters {
             let shown = ChapterEntries.shown(chapter.entries)
             guard !shown.isEmpty else { continue }
-            let model = GBFParser(options: options, profile: profile).parse(shown)
+            let model = GBFParser(profile: profile).parse(shown).present(notesOff)
             let label = "\(chapter.book.osis) \(chapter.number)"
             checked += 1
             if !model.isStructurallyConsistent { problems.append("\(label): inconsistent spans") }
@@ -167,7 +166,7 @@ struct CommittedGBFTests {
 
     private func parse(_ name: String, _ book: String, _ number: Int, profile: ScriptureContentProfile = .chapter) throws -> ScriptureText {
         let chapter = try #require(try TestModules.files(name).chapter(book: book, number))
-        return GBFParser(profile: profile).parse(ChapterEntries.shown(chapter.entries))
+        return GBFParser(profile: profile).parse(ChapterEntries.shown(chapter.entries)).present(Presentation())
     }
 
     @Test func yltMarksTheTranslatorsAddedWordsInItalics() throws {

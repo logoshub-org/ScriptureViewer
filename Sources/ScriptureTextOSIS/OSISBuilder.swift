@@ -61,6 +61,8 @@ struct OSISBuilder: MarkupEventSink {
         var closingText: String?
         /// A paragraph or line group: each boundary is one of SWORD's `<br />`.
         var paragraph = false
+        /// A heading the Headings option shows, gated while parsing once.
+        var gated = false
     }
     private var stack: [Frame] = []
     private var skipDepth = 0
@@ -81,16 +83,10 @@ struct OSISBuilder: MarkupEventSink {
     private var noteType = ""
     private var divineNameDepth = 0              // inside <divineName>
 
-    private let transforms: TextTransforms
-
     init(options: OSISParser.Options) {
         self.options = options
-        self.transforms = options.textTransforms
         var shared = ScriptureTextBuilder.Options()
         shared.verseNumbers = options.verseNumbers
-        shared.versePerLine = options.versePerLine
-        shared.strongsMarkers = options.strongsMarkers
-        shared.morphMarkers = options.morphMarkers
         self.out = ScriptureTextBuilder(options: shared)
     }
 
@@ -299,7 +295,7 @@ struct OSISBuilder: MarkupEventSink {
     }
 
     mutating func characters(_ original: String) {
-        var raw = transforms.apply(original)     // before offsets, word counts and notes (D47)
+        var raw = original                       // accents and points are taken out when presenting (D47, D269)
         openPreverseHeadingIfNeeded(for: raw)
         // SWORD sets the divine name in capitals (osishtmlhref.cpp), so the text is capitals; the
         // styler draws everything after the first letter smaller (LORD, not Lord).
@@ -317,13 +313,13 @@ struct OSISBuilder: MarkupEventSink {
 
     // MARK: Finish
 
-    mutating func finish() -> ScriptureText {
+    mutating func finish() -> ParsedText {
         out.endVerse()
         while !stack.isEmpty { closeTopFrame() }
         endRedQuote()
         endLine()
         endDivision()
-        return out.finish()
+        return out.finishParsed()
     }
 
     // MARK: Element helpers
@@ -360,10 +356,12 @@ struct OSISBuilder: MarkupEventSink {
         // superscription is verse text) even when headings are off.
         // An acrostic letter (Psalm 119's "ALEPH") is marked canonical too, but SWORD files it with the headings (it sits
         // in an `x-preverse` block), so it follows the Headings preference like any other.
-        let shown = options.headings || (canonical && role != .qa)
-        if shown { out.clearBreakCount() }                  // a shown heading carries its own space
-        let kind: Frame.Kind = shown ? .title(role) : .skip
-        push(Frame(name: name, kind: kind, breakAfter: true, editorial: !role.isCanonical))
+        // Every heading is written; one the Headings option shows is gated (D269).
+        let gated = !(canonical && role != .qa)
+        out.clearBreakCount(gated: gated)                   // a shown heading carries its own space
+        var frame = Frame(name: name, kind: .title(role), breakAfter: true, editorial: !role.isCanonical)
+        frame.gated = gated
+        push(frame)
     }
 
     private mutating func startDiv(_ a: [String: String], selfClosing: Bool) {
@@ -417,6 +415,7 @@ struct OSISBuilder: MarkupEventSink {
         case .plain, .note: break
         }
         if case .title = frame.kind { out.headingDepth += 1 }
+        if frame.gated { out.beginGate(GateKind.heading) }
         if frame.editorial { out.editorialDepth += 1 }
         if frame.wordBoundary { out.wordBoundary() }
         stack.append(frame)
@@ -441,11 +440,12 @@ struct OSISBuilder: MarkupEventSink {
         case .title(let role):
             out.headingDepth -= 1
             if let handle = frame.handle { out.closeSpan(handle, as: .block(role)) }
-            out.markHeadingEnd()
+            out.markHeadingEnd(gated: frame.gated)
+            if frame.gated { out.endGate() }
 
         case .word(let lemma, let morph):
             out.wordDepth -= 1
-            let started = frame.handle.flatMap { out.closeSpan($0, as: .word(lemma: lemma, morph: morph)) } != nil
+            let started = frame.handle.flatMap { out.closeSpan($0, as: ScriptureTextBuilder.wordAttribute(lemma: lemma, morph: morph)) } != nil
             if started { out.emitWordMarkers(lemma: lemma, morph: morph) }
 
         case .skip:
@@ -470,7 +470,7 @@ struct OSISBuilder: MarkupEventSink {
     /// is one, even empty; otherwise `"` or `'` by level when `quoteMarks` is
     /// on. A self-closing `<q/>` with neither sID nor eID is ignored.
     private mutating func startQuote(_ a: [String: String], selfClosing: Bool) {
-        let red = a["who"] == "Jesus" && options.redLetter
+        let red = a["who"] == "Jesus"                    // red letter off is presenting's
         let mark = quoteMark(a)
 
         if !selfClosing {
@@ -543,18 +543,21 @@ struct OSISBuilder: MarkupEventSink {
 
     /// A paragraph or line-group boundary: SWORD writes `<!P><br />` or `<!/P><br />`.
     private mutating func paragraphBreak() {
-        out.lineBreak(counted: brCounts)
+        out.lineBreak(counted: brCounts, headingsOnly: brCountsOnlyWithHeadings)
     }
 
     /// A line end or `<lb/>`: SWORD writes `<br />`.
     private mutating func lineBreak() {
-        out.lineBreak(counted: brCounts)
+        out.lineBreak(counted: brCounts, headingsOnly: brCountsOnlyWithHeadings)
     }
 
+    /// A `<br />` in a pre-verse region counts only while headings are shown.
+    private var brCountsOnlyWithHeadings: Bool { skipDepth == 0 && preverseOpen }
+
     /// A `<br />` of SWORD's counts only where its text is shown: SWORD removes a hidden
-    /// heading, tags and all, before rendering.
+    /// reading, and a hidden heading, tags and all, before rendering.
     private var brCounts: Bool {
-        !(skipDepth > 0 || (preverseOpen && !options.headings))
+        skipDepth == 0
     }
 
     // MARK: Footnotes
@@ -565,8 +568,7 @@ struct OSISBuilder: MarkupEventSink {
         guard skipDepth == 0 else { out.discardNote(); return }
         // "x-strongsMarkup" notes are Strong's data, never shown (osisxhtml.cpp).
         let isCross = noteType == "crossReference"
-        let show = noteType != "x-strongsMarkup" && noteType != "strongsMarkup"
-            && (isCross ? options.crossReferences : options.footnotes)
+        let show = noteType != "x-strongsMarkup" && noteType != "strongsMarkup"   // gated by kind when presenting
         out.finishNote(id: id, kind: isCross ? .crossReference : .footnote, show: show)
     }
 }

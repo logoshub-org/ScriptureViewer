@@ -124,20 +124,20 @@ let package = Package(
         ),
         .testTarget(
             name: "ScriptureTextOSISTests",
-            dependencies: ["ScriptureTextOSIS", "ScriptureText", "ScriptureTextMarkup"],
+            dependencies: ["ScriptureTextOSIS", "ScriptureText", "ScriptureTextMarkup", "ScriptureTextTestSupport"],
             exclude: ["Fixtures"]   // golden files, read by path
         ),
         .testTarget(
             name: "ScriptureTextTEITests",
-            dependencies: ["ScriptureTextTEI", "ScriptureText", "ScriptureTextMarkup"]
+            dependencies: ["ScriptureTextTEI", "ScriptureText", "ScriptureTextMarkup", "ScriptureTextTestSupport"]
         ),
         .testTarget(
             name: "ScriptureTextThMLTests",
-            dependencies: ["ScriptureTextThML", "ScriptureText", "ScriptureTextMarkup"]
+            dependencies: ["ScriptureTextThML", "ScriptureText", "ScriptureTextMarkup", "ScriptureTextTestSupport"]
         ),
         .testTarget(
             name: "ScriptureTextGBFTests",
-            dependencies: ["ScriptureTextGBF", "ScriptureText", "ScriptureTextOSIS"]
+            dependencies: ["ScriptureTextGBF", "ScriptureText", "ScriptureTextOSIS", "ScriptureTextTestSupport"]
         ),
         .testTarget(
             name: "ScriptureTextSourceTests",

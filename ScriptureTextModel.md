@@ -134,24 +134,56 @@ the Swift parser hands the Swift viewer Swift values, and on Android the Kotlin 
 
 ## What could change
 
-**Structured lexical data** (planned for 0.3.0; worth doing when the study features grow). Set out in full in the next section.
+**Structured lexical data** (0.3.0). Set out in full in the next section.
 
-**Not planned: markers outside the text.** With Strong's or morphology shown, the markers are part of `text`, which is why offsets
-move, copying strips them, and a change of display options parses the chapter again. Keeping the text fixed and drawing markers as
-inline decorations is tidier in principle, but neither platform's text view takes inline decorations well (`ReplacementSpan` on
-Android, text attachments on iOS), and selection, copying and VoiceOver around them become harder. Rule 3 already absorbs the main
-cost.
+**Markers outside the text: built differently, as parsing once (0.3.0).** The objection to markers outside the text was drawing
+them as inline decorations, which neither platform's text view takes well. 0.3.0 keeps markers in the text the viewer draws, but
+parses a chapter once with every marker (and everything else an option can show) written in, and makes the text for a set of
+options from that, in one pass. See "Parsed once, presented per option" below.
 
 **Not planned: spans as parallel arrays.** Storing starts, lengths and attributes in separate arrays pays off with hundreds of
 thousands of spans; a chapter has a few thousand.
 
-## Typed Strong's numbers and morphology (planned)
+## Parsed once, presented per option (0.3.0)
 
-Today a word's lexical data travels as text: `word(lemma: "strong:H0853 strong:H07225", morph: "robinson:N-NSF")`, and the visible
-markers as `strongs("strong:H07225")` and `morph("robinson:N-NSF")`. Every reader takes that text apart again: the tap resolver
-(`TapLinks.strongs`, `TapLinks.morph`), the Strong's search (`strongsKey` in `Highlight.swift`), the iOS styler, and in PocketSword
-the study lookups, search on both platforms, the internal link router and a preference. Each knows the format a little differently, and
-each parses it on every use.
+Until 0.3.0 each parser took the reader's options and wrote only what they showed, so a change of option parsed the chapter
+again, and a parsed chapter was one per set of options. From 0.3.0 a parser writes everything any option can show and says which
+option shows which part; `present` makes the text for one set of options (PocketSword's D264 step 2, D269).
+
+**What a parse gives: `ParsedText`.**
+- `full`: a `ScriptureText` with every heading, footnote and cross-reference marker (with the word joiners that tie it to its word),
+  Strong's and morphology marker, red letter, and every accent and point; verses run on.
+- `gates`: the stretches of `full` that an option shows, each with its `GateKind` (heading, Strong's marker, morphology marker,
+  footnote marker, cross-reference marker). Three kinds work the other way round, a line end shown only when headings, footnotes or
+  cross-references are hidden, where one of them takes the blank line beside it when shown.
+- `verseBreaks`: where a verse starts after a space; "verse per line" puts a line end there.
+
+**What `present(Presentation)` does,** in one pass over the text: cuts the gated parts that are off; settles the spaces and line
+ends at each cut as a parse with that option off would have written them (a space after a line end or a verse number goes, a
+space before a cut gives way to the one after it, line-end runs either side of a cut line keep the larger, a word joiner left after
+a space goes); starts a span or verse whose start was cut at its first content after the cut; leaves a verse that was cut whole
+empty at the end of the text before it; ends a word's range at a marker shown inside it; drops red letter when off; takes out
+accents and points (`TextTransforms`, one scalar at a time); and maps every offset.
+
+**The parsers' options** keep only what the module decides: OSIS variants, verse numbers and quotation marks (`OSISqToTick`), USFM
+verse numbers, plain text's line breaks, a ThML or TEI module's name. A commentary that always shows a verse per line (GBF's) has
+its verse breaks written as line ends at parse.
+
+**How it was checked.** Before the options moved, every chapter and entry of the local corpus (OSIS, USFM, GBF, ThML, TEI), each under
+twelve sets of options, was presented and compared with the parse with those options: 806,724 comparisons, none differing. The
+parse with options was then removed; its results are kept as hashes beside the local corpus, which the corpus tests now check
+against, and the committed golden files and Kotlin digests were left as they were and still match.
+
+**For a store of parsed chapters** (PocketSword's D264 step 3), a `ParsedText` is the thing to keep: it is the same whatever the
+reader chooses.
+
+## Typed Strong's numbers and morphology (0.3.0)
+
+Built in 0.3.0 as set out here (PocketSword's D229, D268). Before it, a word's lexical data travelled as text:
+`word(lemma: "strong:H0853 strong:H07225", morph: "robinson:N-NSF")`, and the visible markers as `strongs("strong:H07225")` and
+`morph("robinson:N-NSF")`. Every reader took that text apart again: the tap resolver (`TapLinks.strongs`, `TapLinks.morph`), the
+Strong's search (`strongsKey` in `Highlight.swift`), the iOS styler, and in PocketSword the study lookups. Each knew the format a
+little differently, and each parsed it on every use.
 
 ### Where the typing happens
 
@@ -208,7 +240,7 @@ public struct LexicalData: Hashable, Sendable {
 
 The attributes change with them:
 
-| Today | Typed |
+| Before 0.3.0 | 0.3.0 |
 |---|---|
 | `.word(lemma: String?, morph: String?)` | `.word(LexicalData)` |
 | `.strongs(String)`, the visible `<H7225>` marker | `.strongs(StrongsNumber)` |
@@ -216,7 +248,7 @@ The attributes change with them:
 
 Each source maps onto them as follows:
 
-| Source | Today's text | Typed |
+| Source | Text before 0.3.0 | Typed |
 |---|---|---|
 | OSIS `<w lemma="strong:H07225" morph="robinson:N-NSF">` | `strong:H07225`, `robinson:N-NSF` | `H 7225`, `robinson N-NSF` |
 | OSIS with two lemmas, `lemma="strong:H0853 strong:H07225"` | one string with a space | two `StrongsNumber`s |
@@ -237,7 +269,7 @@ Each source maps onto them as follows:
 - **Mislabels show.** Before 0.2.6 the GBF parser stored `<WT…>` tense numbers as `robinson:` codes with their letter dropped
   (`robinson:5719`), so a Robinson lookup misread them; a string label can be wrong silently, while a typed scheme is chosen in one
   place and tested there.
-- **Leading zeros stop mattering.** `H07225` and `H7225` are the same number. Today `strongsKey` strips the zeros by hand; the type
+- **Leading zeros stop mattering.** `H07225` and `H7225` are the same number. `strongsKey` stripped the zeros by hand; the type
   holds an integer.
 
 ### What it costs
@@ -247,7 +279,8 @@ Each source maps onto them as follows:
 - **Every parser's call into the builder**, and the builder's parsing, written once.
 - **The golden files on both platforms**, whose digests print the attributes. They are regenerated by Swift, and Kotlin must match,
   as for any model change.
-- **JSON written by an earlier version** decodes through a fallback that parses the old strings, so saved data stays readable.
+- **JSON written by an earlier version does not decode.** Nothing saved the model before 0.3.0 (PocketSword does not), so no
+  fallback is kept: the attributes' JSON is what Swift synthesises.
 
 It is best done with the D199 work on the fixtures (PocketSword's plan), or when the study features next grow.
 

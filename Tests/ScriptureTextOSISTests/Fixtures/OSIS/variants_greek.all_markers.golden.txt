@@ -8,7 +8,7 @@ verses: 4
   4  102+12  [4Αἰγύπτου<1>]
 spans: 20
   0+1  verseNumber(1)  [1]
-  1+3  word(lemma: lemma.LXX:και strong:G2532, morph: packard:C)  [καὶ]
+  1+3  word(lemma: strong:G2532 lemma.LXX:και, morph: packard:C)  [καὶ]
   4+6  strongs(strong:G2532)  [<2532>]
   10+3  morph(packard:C)  [(C)]
   14+7  word(lemma: strong:G1096, morph: packard:V-AMI-3S)  [ἐγένετο]

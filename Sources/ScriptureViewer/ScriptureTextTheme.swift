@@ -61,6 +61,8 @@ public struct ScriptureTextTheme {
 	/// The body font, resolved once; falls back to the system font if
 	/// `fontName` is not installed.
 	public let bodyFont: UIFont
+	/// Words with lexical data drawn as links (`ScriptureViewerTheme.lexicalLinks`).
+	public let lexicalLinks: Bool
 
 	public init(nightMode: Bool = false,
 	     fontName: String = ScriptureTextTheme.defaultFontName,
@@ -68,8 +70,10 @@ public struct ScriptureTextTheme {
 	     isPad: Bool = false,
 	     rightToLeft: Bool = false,
 	     customStyleSheet: ScriptureStyleSheet? = nil,
-	     page: ScriptureViewerPage = .white) {
+	     page: ScriptureViewerPage = .white,
+	     lexicalLinks: Bool = false) {
 		self.nightMode = nightMode
+		self.lexicalLinks = lexicalLinks
 		self.page = page
 		self.fontName = fontName
 		self.fontSize = fontSize
@@ -91,7 +95,8 @@ public struct ScriptureTextTheme {
 	/// UIKit points here.
 	public init(_ theme: ScriptureViewerTheme) {
 		self.init(nightMode: theme.nightMode, fontName: theme.fontName, fontSize: CGFloat(theme.fontSize) * Self.cssPointToUIKitPoint,
-		          isPad: theme.isWide, rightToLeft: theme.rightToLeft, customStyleSheet: theme.styleSheet, page: theme.page)
+		          isPad: theme.isWide, rightToLeft: theme.rightToLeft, customStyleSheet: theme.styleSheet, page: theme.page,
+		          lexicalLinks: theme.lexicalLinks)
 	}
 
 	// MARK: - Highlights

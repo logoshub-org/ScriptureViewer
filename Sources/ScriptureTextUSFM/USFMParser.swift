@@ -13,40 +13,12 @@ import ScriptureText
 
 public struct USFMParser: Sendable {
 
-    /// What to show, as for OSIS (`OSISParser.Options`).
+    /// The book's settings (plan D269). The reader's options (headings, notes, Strong's and morphology markers, red letter,
+    /// verse per line, accents and points) are applied by `ParsedText.present`.
     public struct Options: Sendable, Equatable {
-        public var headings = true
-        public var redLetter = true
-        public var footnotes = true
-        public var crossReferences = true
-        /// Start every verse on its own line.
-        public var versePerLine = false
-        /// Insert marker runs such as `<07225>` after Strong's-tagged words.
-        public var strongsMarkers = false
-        /// Insert marker runs for morphology codes.
-        public var morphMarkers = false
         public var verseNumbers = true
-        /// Keep Greek accents, Hebrew vowel points and Hebrew cantillation (D47).
-        public var greekAccents = true
-        public var hebrewPoints = true
-        public var hebrewCantillation = true
 
         public init() {}
-
-        /// The reader's preferences. USFM has no conf to say which marks a text has, so the character options apply
-        /// as chosen.
-        public init(display: ScriptureDisplayOptions) {
-            headings = display.headings
-            redLetter = display.redLetter
-            footnotes = display.footnotes
-            crossReferences = display.crossReferences
-            versePerLine = display.versePerLine
-            strongsMarkers = display.strongs
-            morphMarkers = display.morph
-            greekAccents = display.greekAccents
-            hebrewPoints = display.hebrewPoints
-            hebrewCantillation = display.hebrewCantillation
-        }
     }
 
     public var options: Options
@@ -55,9 +27,9 @@ public struct USFMParser: Sendable {
         self.options = options
     }
 
-    /// One chapter of a book, or nil when the book has no such chapter. `identity` is carried on the result for word
-    /// references (D41).
-    public func parse(_ book: USFMBook, chapter: Int, identity: PassageIdentity? = nil) -> ScriptureText? {
+    /// One chapter of a book, or nil when the book has no such chapter: everything a reader's option can show, to be
+    /// `present`ed for a reader's options (plan D269). `identity` is carried on the result for word references (D41).
+    public func parse(_ book: USFMBook, chapter: Int, identity: PassageIdentity? = nil) -> ParsedText? {
         guard let text = book.chapterTexts[chapter] else { return nil }
         let builder = USFMBuilder(options: options)
         if chapter == book.chapters.first {
@@ -67,16 +39,16 @@ public struct USFMParser: Sendable {
         }
         for token in USFMTokenizer.tokens(text) { builder.handle(token) }
         var result = builder.finish()
-        result.identity = identity
+        result.full.identity = identity
         return result
     }
 
     /// USFM text with no book around it (a test, a fragment): every chapter in it, read as one.
-    public func parse(_ text: String, identity: PassageIdentity? = nil) -> ScriptureText {
+    public func parse(_ text: String, identity: PassageIdentity? = nil) -> ParsedText {
         let builder = USFMBuilder(options: options)
         for token in USFMTokenizer.tokens(text) { builder.handle(token) }
         var result = builder.finish()
-        result.identity = identity
+        result.full.identity = identity
         return result
     }
 }
@@ -87,13 +59,14 @@ extension USFMParser {
     /// time its code runs (see `ScriptureModuleSource.warmUp`, which does the same for the other formats). For a host to call at
     /// launch, off the main thread. Ten rounds, as there (measured there for the other formats).
     public static func warmUp(rounds: Int = 10) {
-        var options = Options()
-        options.strongsMarkers = true
+        var shown = Presentation()
+        shown.strongs = true
         var round = 0
         while round < rounds {
             if let book = USFMBook(warmUpBook) {
                 for chapter in book.chapters {
-                    if let model = USFMParser(options: options).parse(book, chapter: chapter) {
+                    if let parsed = USFMParser().parse(book, chapter: chapter) {
+                        let model = parsed.present(shown)
                         let length = CodePoints.utf16Length(model.text)
                         _ = model.copiedText(utf16Start: 0, length: length)
                         var offset = 0

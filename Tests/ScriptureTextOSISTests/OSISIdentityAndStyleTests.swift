@@ -21,8 +21,8 @@ struct OSISIdentityAndStyleTests {
 
     @Test func theParserCarriesTheHostsIdentityAndNeverInventsOne() {
         let e = entries([(1, "LORD, how many")])
-        #expect(OSISParser().parse(e).identity == nil)
-        #expect(OSISParser().parse(e, identity: psalm).identity == psalm)
+        #expect(OSISParser().parse(e).present(Presentation()).identity == nil)
+        #expect(OSISParser().parse(e, identity: psalm).present(Presentation()).identity == psalm)
     }
 
     @Test func savedReferencesSurviveEveryDisplayOption() throws {
@@ -30,12 +30,12 @@ struct OSISIdentityAndStyleTests {
                          (2, #"Many say <q who="Jesus">of</q> my soul."#)])
         let saved = WordReference(passage: psalm, verse: 2, index: 3)       // "my"
 
-        var bare = OSISParser.Options()
+        var bare = TestOptions()
         bare.verseNumbers = false; bare.footnotes = false; bare.headings = false
-        var rich = OSISParser.Options()
+        var rich = TestOptions()
         rich.strongsMarkers = true; rich.morphMarkers = true
-        for options in [OSISParser.Options(), bare, rich] {
-            let m = OSISParser(options: options).parse(e, identity: psalm)
+        for options in [TestOptions(), bare, rich] {
+            let m = options.parse(e, identity: psalm)
             let anchor = try #require(m.anchor(for: saved), "\(options)")
             #expect(m.substring(utf16Start: anchor.start, length: anchor.length) == "my")
         }
@@ -45,14 +45,14 @@ struct OSISIdentityAndStyleTests {
         let e = entries([(1, "LORD, how many")])
         let saved = WordReference(passage: psalm, verse: 1, index: 0)
         let lxx = PassageIdentity(work: "LXX", versification: "LXX", book: "Ps", chapter: 3)
-        #expect(OSISParser().parse(e, identity: psalm).anchor(for: saved) != nil)
-        #expect(OSISParser().parse(e, identity: lxx).anchor(for: saved) == nil)
+        #expect(OSISParser().parse(e, identity: psalm).present(Presentation()).anchor(for: saved) != nil)
+        #expect(OSISParser().parse(e, identity: lxx).present(Presentation()).anchor(for: saved) == nil)
     }
 
     @Test func resolvingAParsedChapterGivesRoleRulesAndNoGapBetweenSameRoleHeadings() {
         let e = entries([(0, #"<title type="main">PSALMS</title>"#),
                          (1, #"<title>First</title><title>Second</title><l level="1" sID="a"/>LORD<l eID="a"/>"#)])
-        let m = OSISParser().parse(e, identity: psalm)
+        let m = OSISParser().parse(e, identity: psalm).present(Presentation())
         let sheet = ScriptureStyleSheet.classic
         let blocks = sheet.resolveBlocks(in: m)
         #expect(blocks.map(\.role) == [.mt, .s1, .s1, .q1])
@@ -67,7 +67,7 @@ struct OSISIdentityAndStyleTests {
     @Test func theSheetNeverChangesTheParsedText() {
         // Presentation rules cannot reach the content: parsing takes no sheet, and
         // resolving leaves the model alone (the layer boundary in D41).
-        let m = OSISParser().parse(entries([(1, #"<l level="2" sID="a"/>deep<l eID="a"/>"#)]))
+        let m = OSISParser().parse(entries([(1, #"<l level="2" sID="a"/>deep<l eID="a"/>"#)])).present(Presentation())
         let before = m
         _ = ScriptureStyleSheet.classic.resolveBlocks(in: m)
         #expect(m == before)

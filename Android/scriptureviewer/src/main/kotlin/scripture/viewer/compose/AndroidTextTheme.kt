@@ -31,6 +31,8 @@ internal class ScriptureTextTheme(theme: ScriptureViewerTheme, density: Float, f
     val nightMode: Boolean = theme.nightMode
     val isWide: Boolean = theme.isWide
     val rightToLeft: Boolean = theme.rightToLeft
+    /** Words with lexical data drawn as links (`ScriptureViewerTheme.lexicalLinks`). */
+    val lexicalLinks: Boolean = theme.lexicalLinks
 
     /** The custom sheet as given, or the classic sheet with the legacy line height (wider on a tablet). */
     val styleSheet: ScriptureStyleSheet = theme.styleSheet ?: ScriptureStyleSheet.classic.sref().also {

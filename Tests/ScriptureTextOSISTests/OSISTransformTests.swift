@@ -16,10 +16,10 @@ import ScriptureText
 
 struct OSISTransformTests {
 
-    private func parse(_ osis: String, _ configure: (inout OSISParser.Options) -> Void) -> ScriptureText {
-        var options = OSISParser.Options()
+    private func parse(_ osis: String, _ configure: (inout TestOptions) -> Void) -> ScriptureText {
+        var options = TestOptions()
         configure(&options)
-        return OSISParser(options: options).parse([.init(verse: 1, osis: osis)])
+        return options.parse([.init(verse: 1, osis: osis)])
     }
 
     private func fixture() throws -> GoldenFixture {
@@ -56,17 +56,17 @@ struct OSISTransformTests {
         let m = parse("<w lemma=\"lemma.LXX:καὶ strong:G2532\" morph=\"packard:C\">καὶ</w>") {
             $0.greekAccents = false
         }
-        guard case .word(let lemma, _)? = m.spans.compactMap({ s -> ScriptureText.Attribute? in
+        guard case .word(let data)? = m.spans.compactMap({ s -> ScriptureText.Attribute? in
             if case .word = s.attribute { return s.attribute } else { return nil }
         }).first else { Issue.record("no word span"); return }
-        #expect(lemma == "lemma.LXX:καὶ strong:G2532")
+        #expect(data.unrecognised == ["lemma.LXX:καὶ"] && data.strongs == [StrongsNumber(language: .greek, number: 2532)])
         #expect(m.text.contains("και"))
     }
 
     @Test func aDictionaryEntryIsTransformedToo() {
-        var options = OSISParser.Options()
+        var options = TestOptions()
         options.hebrewPoints = false
-        let m = OSISParser(options: options, profile: .dictionary).parse([.init(verse: 0, osis: "<p>שָׁלוֹם</p>")])
+        let m = options.parse([.init(verse: 0, osis: "<p>שָׁלוֹם</p>")], profile: .dictionary)
         #expect(m.text.contains("שׁלום"))
     }
 }

@@ -16,7 +16,7 @@ spans: 12
   147+5  block(qr)  [Selah]
   154+24  block(q1)  [First line of the letter]
   179+26  block(q2)  [and a second, indented one]
-  193+8  word(lemma: strong:H0001, morph: nil)  [indented]
+  193+8  word(lemma: strong:H1, morph: nil)  [indented]
   207+19  block(q2)  [container form line]
   227+21  block(q1)  [second container line]
 words: 47

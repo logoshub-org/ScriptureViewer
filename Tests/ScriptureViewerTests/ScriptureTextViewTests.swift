@@ -184,7 +184,7 @@ final class ScriptureTextViewTests: XCTestCase {
 	func testAVerseNumberBeatsTheTaggedWordBesideIt() throws {
 		let text = "1In the beginning God created the heaven and the earth."
 		let model = ScriptureText(text: text, spans: [.init(start: 0, length: 1, attribute: .verseNumber(1)),
-		                                              .init(start: 1, length: 16, attribute: .word(lemma: "strong:H07225", morph: nil))],
+		                                              .init(start: 1, length: 16, attribute: .word(LexicalData.parse(lemma: "strong:H07225", morph: nil)))],
 		                          verses: [.init(verse: 1, start: 0, length: text.utf16.count)])
 		let view = ScriptureTextView(frame: CGRect(x: 0, y: 0, width: 393, height: 480))
 		view.display(model, theme: ScriptureTextTheme())

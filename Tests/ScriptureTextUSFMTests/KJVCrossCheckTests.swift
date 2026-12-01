@@ -75,7 +75,7 @@ struct KJVCrossCheckTests {
             for span in chapter.spans where range.contains(span.start) {
                 let end = span.start + span.length
                 switch span.attribute {
-                case .word(let lemma, _): facts.strongs += strongs(lemma)
+                case .word(let data): facts.strongs += strongs(data.lemmaText)
                 case .redLetter: facts.redLetter += " " + string(span.start, end, dropping: hidden)
                 case .divineName: facts.divineName += " " + string(span.start, end, dropping: hidden)
                 case .italic: facts.italic += " " + string(span.start, end, dropping: hidden)
@@ -119,10 +119,7 @@ struct KJVCrossCheckTests {
         // Read the module once: each `chapter(book:_:)` would inflate all of it.
         var swordChapters: [String: [ChapterEntries.Entry]] = [:]
         for chapter in try TestModules.files("KJV").chapters() { swordChapters["\(chapter.book.osis) \(chapter.number)"] = chapter.entries }
-        var options = OSISParser.Options()
-        options.headings = true; options.footnotes = true; options.redLetter = true
-        var usfmOptions = USFMParser.Options()
-        usfmOptions.headings = true; usfmOptions.footnotes = true; usfmOptions.redLetter = true
+        let shown = Presentation()                     // headings, notes and red letter shown
 
         var compared = 0
         var differences: [String: [String]] = [:]
@@ -131,9 +128,9 @@ struct KJVCrossCheckTests {
             let text = try String(contentsOf: Self.folder.appendingPathComponent(file), encoding: .utf8)
             let book = try #require(USFMBook(text))
             for number in book.chapters {
-                let usfm = Self.facts(try #require(USFMParser(options: usfmOptions).parse(book, chapter: number)))
+                let usfm = Self.facts(try #require(USFMParser().parse(book, chapter: number)?.present(shown)))
                 let entries = try #require(swordChapters["\(osis) \(number)"])
-                let swordFacts = Self.facts(OSISParser(options: options).parse(entries.map { .init(verse: $0.verse, osis: $0.text) }))
+                let swordFacts = Self.facts(OSISParser().parse(entries.map { .init(verse: $0.verse, osis: $0.text) }).present(shown))
                 #expect(Set(usfm.keys) == Set(swordFacts.keys), "\(osis) \(number): verses")
                 for verse in swordFacts.keys.sorted() {
                     guard let a = usfm[verse], let b = swordFacts[verse] else { continue }

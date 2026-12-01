@@ -42,23 +42,16 @@ final class ScriptureTextOSISTests: XCTestCase {
     private func parse(_ display: ScriptureDisplayOptions, entries raw: [ChapterEntries.Entry]) throws -> ScriptureText {
         let facts = ScriptureModuleFacts(name: "KJV", sourceType: .osis, versification: "KJV")
         var options = OSISParser.Options()
-        options.headings = display.headings
-        options.redLetter = display.redLetter
-        options.footnotes = display.footnotes
-        options.crossReferences = display.crossReferences
-        options.versePerLine = display.versePerLine
-        options.strongsMarkers = display.strongs
-        options.morphMarkers = display.morph
         options.quoteMarks = facts.osisQToTick
-        let transforms = facts.textTransforms(greekAccents: display.greekAccents, hebrewPoints: display.hebrewPoints,
-                                              hebrewCantillation: display.hebrewCantillation)
-        options.greekAccents = transforms.greekAccents
-        options.hebrewPoints = transforms.hebrewPoints
-        options.hebrewCantillation = transforms.hebrewCantillation
+        // The reader's preferences, through the module's filters, are the presentation's (plan D269).
+        let presentation = Presentation(display: display,
+                                        transforms: facts.textTransforms(greekAccents: display.greekAccents, hebrewPoints: display.hebrewPoints,
+                                                                         hebrewCantillation: display.hebrewCantillation))
         let shown = ChapterEntries.shown(raw)
         var entries: [OSISParser.VerseEntry] = []
         for entry in shown { entries.append(OSISParser.VerseEntry(verse: entry.verse, osis: entry.text)) }
         return OSISParser(options: options, profile: .chapter).parse(entries, identity: facts.identity(book: "Ps", chapter: 119))
+            .present(presentation)
     }
 
     private func describe(_ attribute: ScriptureText.Attribute) -> String {
@@ -69,9 +62,9 @@ final class ScriptureTextOSISTests: XCTestCase {
         case .small: return "small"
         case .bold: return "bold"
         case .italic: return "italic"
-        case .strongs(let token): return "strongs:" + token
-        case .morph(let code): return "morph:" + code
-        case .word(let lemma, let morph): return "word:" + (lemma ?? "-") + ":" + (morph ?? "-")
+        case .strongs(let number): return "strongs:" + number.token
+        case .morph(let code): return "morph:" + code.token
+        case .word(let data): return "word:" + (data.lemmaText ?? "-") + ":" + (data.morphText ?? "-")
         case .footnote(let id): return "footnote:" + id
         case .link(let target): return "link:" + target
         case .divineName: return "divineName"

@@ -14,11 +14,11 @@ import ScriptureText
 /// styles, word-level markup and figures.
 struct USFMSpecRulesTests {
 
-    private func parse(_ usfm: String) -> ScriptureText { USFMParser(options: USFMParser.Options()).parse(usfm) }
+    private func parse(_ usfm: String) -> ScriptureText { USFMParser().parse(usfm).present(Presentation()) }
 
     /// The lemmas the tagged words carry.
     private func lemmas(_ text: ScriptureText) -> [String] {
-        text.spans.compactMap { span -> String? in if case .word(let lemma, _) = span.attribute { return lemma }; return nil }
+        text.spans.compactMap { span -> String? in if case .word(let data) = span.attribute { return data.lemmaText }; return nil }
     }
 
     private func verseText(_ text: ScriptureText, _ verse: Int) -> String? {

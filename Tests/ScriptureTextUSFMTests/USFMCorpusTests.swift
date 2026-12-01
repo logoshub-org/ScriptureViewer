@@ -23,10 +23,12 @@ struct USFMCorpusTests {
         let root = URL(fileURLWithPath: try #require(usfmDirectory))
         let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.hasDirectoryPath }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        var rich = USFMParser.Options()
-        rich.strongsMarkers = true; rich.morphMarkers = true; rich.versePerLine = true
-        var bare = USFMParser.Options()
-        bare.headings = false; bare.footnotes = false; bare.crossReferences = false; bare.redLetter = false; bare.verseNumbers = false
+        var rich = Presentation()
+        rich.strongs = true; rich.morphology = true; rich.versePerLine = true
+        var bare = Presentation()
+        bare.headings = false; bare.footnotes = false; bare.crossReferences = false; bare.redLetter = false
+        var noNumbers = USFMParser.Options()
+        noNumbers.verseNumbers = false
 
         var summary: [String] = []
         for folder in folders {
@@ -40,8 +42,9 @@ struct USFMCorpusTests {
                     let text = try String(contentsOf: file, encoding: .utf8)
                     let book = try #require(USFMBook(text), "\(file.lastPathComponent): no \\id")
                     for number in book.chapters {
-                        for options in [USFMParser.Options(), rich, bare] {
-                            let parsed = try #require(USFMParser(options: options).parse(book, chapter: number))
+                        for (index, shown) in [Presentation(), rich, bare].enumerated() {
+                            let parser = index == 2 ? USFMParser(options: noNumbers) : USFMParser()
+                            let parsed = try #require(parser.parse(book, chapter: number)?.present(shown))
                             let place = "\(folder.lastPathComponent) \(book.code) \(number)"
                             #expect(parsed.isStructurallyConsistent, "\(place)")
                             #expect(!parsed.text.contains("\\"), "\(place): a marker leaked")
@@ -53,7 +56,7 @@ struct USFMCorpusTests {
                             identified.identity = PassageIdentity(work: "t", versification: "English", book: book.code, chapter: number)
                             #expect(identified.words.allSatisfy { identified.reference(for: $0).flatMap(identified.anchor(for:)) == $0 },
                                     "\(place): a word reference does not come back")
-                            if options == USFMParser.Options() {
+                            if index == 0 {
                                 chapters += 1
                                 verses += parsed.verses.count
                                 bridges += parsed.verses.filter { $0.lastVerse != nil }.count

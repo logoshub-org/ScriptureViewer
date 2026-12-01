@@ -11,11 +11,11 @@ import ScriptureText
 
 // Word anchors (plan D35, test group 13). Synthetic fixtures only (D24).
 
-private func parse(_ entries: [(Int, String)], options: OSISParser.Options = .init()) -> ScriptureText {
-    OSISParser(options: options).parse(entries.map { OSISParser.VerseEntry(verse: $0.0, osis: $0.1) })
+private func parse(_ entries: [(Int, String)], options: TestOptions = .init()) -> ScriptureText {
+    options.parse(entries.map { OSISParser.VerseEntry(verse: $0.0, osis: $0.1) })
 }
 
-private func parse(_ osis: String, options: OSISParser.Options = .init()) -> ScriptureText {
+private func parse(_ osis: String, options: TestOptions = .init()) -> ScriptureText {
     parse([(1, osis)], options: options)
 }
 
@@ -42,7 +42,7 @@ struct OSISWordAnchorTests {
     }
 
     @Test func rangesExcludeTheVerseMarkerMarkersAndEdgePunctuation() {
-        var o = OSISParser.Options(); o.strongsMarkers = true
+        var o = TestOptions(); o.strongsMarkers = true
         let m = parse(#""<w lemma="strong:H0430">God</w>," he said."#, options: o)
         #expect(m.text == "1\"God<0430>,\" he said.")
         #expect(m.anchorTexts == ["God", "he", "said"])
@@ -119,7 +119,7 @@ struct OSISWordAnchorTests {
     }
 
     @Test func dictionaryProfilesHaveNoAnchors() {
-        let m = OSISParser(profile: .dictionary).parse([.init(verse: 1, osis: "entry text")])
+        let m = OSISParser(profile: .dictionary).parse([.init(verse: 1, osis: "entry text")]).present(Presentation())
         #expect(m.words.isEmpty)
     }
 
@@ -132,10 +132,10 @@ struct OSISWordAnchorTests {
         (3, #"<w lemma="strong:G2316" morph="robinson:N-NSM">God</w>'s <transChange type="added">own</transChange> shield—glory."#),
     ]
 
-    private static func optionCombinations() -> [OSISParser.Options] {
-        var all: [OSISParser.Options] = []
+    private static func optionCombinations() -> [TestOptions] {
+        var all: [TestOptions] = []
         for bits in 0..<(1 << 6) {
-            var o = OSISParser.Options()
+            var o = TestOptions()
             o.verseNumbers = bits & 1 != 0
             o.strongsMarkers = bits & 2 != 0
             o.morphMarkers = bits & 4 != 0
@@ -156,7 +156,7 @@ struct OSISWordAnchorTests {
 
     @Test func indexesAndWordTextDoNotDependOnDisplayOptions() {
         // Every word shown: all variants, headings on, no markers.
-        let everything = Self.anchorMap(parse(Self.chapter, options: { var o = OSISParser.Options(); o.variants = .all; return o }()))
+        let everything = Self.anchorMap(parse(Self.chapter, options: { var o = TestOptions(); o.variants = .all; return o }()))
         #expect(everything.count == 21)
         let primaryKeys = Set(Self.anchorMap(parse(Self.chapter)).keys)
         #expect(primaryKeys.count == 19)                     // the x-2 reading's two words are hidden
@@ -183,7 +183,7 @@ struct OSISWordAnchorTests {
     }
 
     @Test func aMarkerInsideAWordEndsTheRangeButKeepsTheIndex() {
-        var o = OSISParser.Options(); o.strongsMarkers = true
+        var o = TestOptions(); o.strongsMarkers = true
         let m = parse(#"<w lemma="strong:G2316">God</w>'s own"#, options: o)
         #expect(m.text == "1God<2316>'s own")
         #expect(m.anchorDump == ["1.0:God", "1.1:own"])
@@ -191,7 +191,7 @@ struct OSISWordAnchorTests {
 
     @Test func aHiddenVariantKeepsItsWordIndexes() {
         let primary = parse(Self.chapter).anchorDump.filter { $0.hasPrefix("2.") }
-        let secondary = parse(Self.chapter, options: { var o = OSISParser.Options(); o.variants = .secondary; return o }())
+        let secondary = parse(Self.chapter, options: { var o = TestOptions(); o.variants = .secondary; return o }())
             .anchorDump.filter { $0.hasPrefix("2.") }
         // "Many say [of my soul | to me]. Selah": "to me" are 2.5 and 2.6 in both
         // parses; only the readings shown differ.
@@ -201,7 +201,7 @@ struct OSISWordAnchorTests {
 
     @Test func aCanonicalTitleSurvivesTheHeadingsOptionSoItsWordsKeepTheirIndexes() {
         // SWORD keeps title canonical="true" (a Psalm superscription is verse text) when headings are off.
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         let verse1 = parse(Self.chapter, options: off).anchorDump.filter { $0.hasPrefix("1.") }
         #expect(verse1.first == "1.0:A")
         #expect(verse1.contains("1.4:LORD"))
@@ -209,7 +209,7 @@ struct OSISWordAnchorTests {
 
     @Test func aNonCanonicalTitleHasNoWordsWhetherShownOrNot() {
         let osis = #"<title type="sub">Editorial heading</title>text here"#
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         #expect(parse(osis).anchorTexts == ["text", "here"])
         #expect(parse(osis, options: off).anchorTexts == ["text", "here"])
     }

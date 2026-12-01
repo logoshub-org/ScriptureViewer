@@ -51,8 +51,8 @@ struct OSISCorpusTests {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         try #require(!files.isEmpty, "no .jsonl files in \(directory.path)")
 
-        var optionVariants: [(String, OSISParser.Options)] = [("default", .init())]
-        var rich = OSISParser.Options()
+        var optionVariants: [(String, TestOptions)] = [("default", .init())]
+        var rich = TestOptions()
         rich.strongsMarkers = true; rich.morphMarkers = true; rich.variants = .all
         optionVariants.append(("markers+all variants", rich))
 
@@ -62,7 +62,7 @@ struct OSISCorpusTests {
             #expect(!all.isEmpty, "\(module): no chapters")
 
             for (label, options) in optionVariants {
-                let parser = OSISParser(options: options)
+                let parser = options
                 var problems: [String] = []
                 var wordMismatches = 0, doubleSpaces = 0, brokenMarkers = 0
                 var maxChapterMillis = 0.0, totalWords = 0, totalVerses = 0
@@ -218,12 +218,12 @@ extension OSISCorpusTests {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         try #require(!files.isEmpty)
 
-        var reference = OSISParser.Options(); reference.variants = .all
-        var bare = OSISParser.Options()
+        var reference = TestOptions(); reference.variants = .all
+        var bare = TestOptions()
         bare.verseNumbers = false; bare.footnotes = false; bare.headings = false; bare.redLetter = false
-        var rich = OSISParser.Options()
+        var rich = TestOptions()
         rich.strongsMarkers = true; rich.morphMarkers = true
-        let variants: [(String, OSISParser.Options, Bool)] = [
+        let variants: [(String, TestOptions, Bool)] = [
             ("default", .init(), false), ("bare", bare, false), ("markers", rich, true),
         ]
 
@@ -231,7 +231,7 @@ extension OSISCorpusTests {
             let module = file.deletingPathExtension().lastPathComponent
             var anchors = 0, problems: [String] = []
             for (index, chapter) in try chapters(in: file).enumerated() {
-                let full = OSISParser(options: reference).parse(chapter.entries)
+                let full = reference.parse(chapter.entries)
                 var expected: [String: String] = [:]
                 for w in full.words {
                     let text = full.substring(utf16Start: w.start, length: w.length) ?? ""
@@ -243,7 +243,7 @@ extension OSISCorpusTests {
                 anchors += full.words.count
 
                 for (label, options, markers) in variants {
-                    let m = OSISParser(options: options).parse(chapter.entries)
+                    let m = options.parse(chapter.entries)
                     for w in m.words {
                         let key = "\(w.verse).\(w.index)"
                         let text = m.substring(utf16Start: w.start, length: w.length) ?? ""
@@ -273,17 +273,17 @@ extension OSISCorpusTests {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         try #require(!files.isEmpty)
 
-        var reference = OSISParser.Options(); reference.variants = .all
+        var reference = TestOptions(); reference.variants = .all
         var stripped = reference
         stripped.greekAccents = false; stripped.hebrewPoints = false; stripped.hebrewCantillation = false
-        let transforms = stripped.textTransforms
+        let transforms = stripped.presentation.transforms
 
         for file in files {
             let module = file.deletingPathExtension().lastPathComponent
             var words = 0, changed = 0, problems: [String] = []
             for (index, chapter) in try chapters(in: file).enumerated() {
-                let a = OSISParser(options: reference).parse(chapter.entries)
-                let b = OSISParser(options: stripped).parse(chapter.entries)
+                let a = reference.parse(chapter.entries)
+                let b = stripped.parse(chapter.entries)
                 guard a.words.map({ [$0.verse, $0.index] }) == b.words.map({ [$0.verse, $0.index] }) else {
                     if problems.count < 6 { problems.append("chapter \(index): word indexes differ (\(a.words.count) vs \(b.words.count))") }
                     continue
@@ -305,7 +305,7 @@ extension OSISCorpusTests {
     }
 }
 
-private extension OSISParser.Options {
+private extension TestOptions {
     /// Verse markers are present unless the option is turned off.
     var markersAreVerseNumbers: Bool { verseNumbers }
 }

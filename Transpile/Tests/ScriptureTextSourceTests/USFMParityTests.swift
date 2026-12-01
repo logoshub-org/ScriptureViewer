@@ -54,11 +54,11 @@ final class USFMParityTests: XCTestCase {
         let chapter = "\\c 119" + parts[parts.count - 1]
         var many = once
         for _ in 1..<ParseTiming.factor { many += chapter }
-        var options = USFMParser.Options()
-        options.strongsMarkers = true
-        let parser = USFMParser(options: options)
-        let single = try ParseTiming.median { _ = parser.parse(once) }
-        let longer = try ParseTiming.median { _ = parser.parse(many) }
+        let parser = USFMParser()
+        var shown = Presentation()
+        shown.strongs = true
+        let single = try ParseTiming.median { _ = parser.parse(once).present(shown) }
+        let longer = try ParseTiming.median { _ = parser.parse(many).present(shown) }
         print("TIMING USFM Psalm 119: " + ParseTiming.describe(single) + " once, " + ParseTiming.describe(longer) + " eight times")
         XCTAssertLessThan(longer / single, ParseTiming.limit, "eight times the text took " + String(longer / single) + " times as long")
     }
@@ -77,22 +77,23 @@ final class USFMParityTests: XCTestCase {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    private func optionSets() -> [USFMParser.Options] {
-        var rich = USFMParser.Options()
-        rich.strongsMarkers = true
-        rich.morphMarkers = true
+    /// The four sets the digests are written for: the book's settings for the parser, the reader's for `present` (plan D269).
+    private func optionSets() -> [DigestOptions] {
+        var rich = Presentation()
+        rich.strongs = true
+        rich.morphology = true
         rich.versePerLine = true
-        var bare = USFMParser.Options()
+        var bare = Presentation()
         bare.headings = false
         bare.footnotes = false
         bare.crossReferences = false
         bare.redLetter = false
-        bare.verseNumbers = false
-        var noMarks = USFMParser.Options()
-        noMarks.greekAccents = false
-        noMarks.hebrewPoints = false
-        noMarks.hebrewCantillation = false
-        return [USFMParser.Options(), rich, bare, noMarks]
+        var noNumbers = USFMParser.Options()
+        noNumbers.verseNumbers = false
+        var noMarks = Presentation()
+        noMarks.transforms = TextTransforms(greekAccents: false, hebrewPoints: false, hebrewCantillation: false)
+        return [DigestOptions(book: USFMParser.Options(), shown: Presentation()), DigestOptions(book: USFMParser.Options(), shown: rich),
+                DigestOptions(book: noNumbers, shown: bare), DigestOptions(book: USFMParser.Options(), shown: noMarks)]
     }
 
     private func joined(_ values: [Int]) -> String {
@@ -136,19 +137,20 @@ final class USFMParityTests: XCTestCase {
             for chapter in book.chapters {
                 var o = 0
                 for option in options {
-                    if let model = USFMParser(options: option).parse(book, chapter: chapter) {
+                    if let model = USFMParser(options: option.book).parse(book, chapter: chapter)?.present(option.shown) {
                         out += ModelDigest.of(name + " " + String(chapter) + " options" + String(o), model)
                     }
                     o += 1
                 }
             }
-            out += ModelDigest.of(name + " whole", USFMParser().parse(text))
+            out += ModelDigest.of(name + " whole", USFMParser().parse(text).present(Presentation()))
         }
         var k = 0
         for fragment in try JSONDecoder().decode([String].self, from: Data(try text("usfm_fragments", "json").utf8)) {
             var o = 0
             for option in options {
-                out += ModelDigest.of("fragment " + String(k) + " options" + String(o), USFMParser(options: option).parse(fragment))
+                out += ModelDigest.of("fragment " + String(k) + " options" + String(o),
+                                      USFMParser(options: option.book).parse(fragment).present(option.shown))
                 o += 1
             }
             k += 1
@@ -177,4 +179,10 @@ final class USFMParityTests: XCTestCase {
         out += describe(try USFMBible(folder: folder, name: "Declared"))
         return out
     }
+}
+
+/// A book's settings and the reader's, as the digests are written for them.
+struct DigestOptions {
+    var book: USFMParser.Options
+    var shown: Presentation
 }

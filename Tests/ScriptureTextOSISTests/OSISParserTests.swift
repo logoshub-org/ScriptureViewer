@@ -13,13 +13,12 @@ import ScriptureText
 // modules actually use (plan D32/D34). No module text is committed (D24).
 
 private func parse(_ entries: [(Int, String)],
-                   options: OSISParser.Options = .init(),
+                   options: TestOptions = .init(),
                    profile: ScriptureContentProfile = .chapter) -> ScriptureText {
-    OSISParser(options: options, profile: profile)
-        .parse(entries.map { OSISParser.VerseEntry(verse: $0.0, osis: $0.1) })
+    options.parse(entries.map { OSISParser.VerseEntry(verse: $0.0, osis: $0.1) }, profile: profile)
 }
 
-private func parse(_ osis: String, options: OSISParser.Options = .init()) -> ScriptureText {
+private func parse(_ osis: String, options: TestOptions = .init()) -> ScriptureText {
     parse([(1, osis)], options: options)
 }
 
@@ -65,14 +64,14 @@ struct OSISElementMappingTests {
         let m = parse(#"<w lemma="strong:H07225">In the beginning</w> <w lemma="strong:H0430">God</w>."#)
         #expect(m.text == "1In the beginning God.")
         #expect(m.texts(of: .verseNumber(1)) == ["1"])
-        #expect(m.texts(of: .word(lemma: "strong:H07225", morph: nil)) == ["In the beginning"])
-        #expect(m.texts(of: .word(lemma: "strong:H0430", morph: nil)) == ["God"])
+        #expect(m.texts(of: .word(LexicalData.parse(lemma: "strong:H07225", morph: nil))) == ["In the beginning"])
+        #expect(m.texts(of: .word(LexicalData.parse(lemma: "strong:H0430", morph: nil))) == ["God"])
         #expect(m.isConsistent)
     }
 
     @Test func multiLemmaWordKeepsTheWholeList() {
         let m = parse(#"<w lemma="strong:H0853 strong:H01254" morph="strongMorph:TH8804">created</w>"#)
-        #expect(m.texts(of: .word(lemma: "strong:H0853 strong:H01254", morph: "strongMorph:TH8804")) == ["created"])
+        #expect(m.texts(of: .word(LexicalData.parse(lemma: "strong:H0853 strong:H01254", morph: "strongMorph:TH8804"))) == ["created"])
     }
 
     @Test func emptyWordMakesNoSpanAndDoesNotDisturbOffsets() {
@@ -98,7 +97,7 @@ struct OSISElementMappingTests {
     @Test func redLetterIsGatedByTheOption() {
         let osis = #"<q who="Jesus" marker="">Follow me</q> <q who="Peter">No</q>"#
         #expect(parse(osis).texts(of: .redLetter) == ["Follow me"])
-        var off = OSISParser.Options(); off.redLetter = false
+        var off = TestOptions(); off.redLetter = false
         #expect(parse(osis, options: off).texts(of: .redLetter).isEmpty)
         // text unchanged either way; the unmarked <q> gets SWORD's default quotation marks
         #expect(parse(osis, options: off).text == "1Follow me \"No\"")
@@ -122,7 +121,7 @@ struct OSISElementMappingTests {
     }
 
     @Test func headingsOffDropsTheTitleText() {
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         let m = parse([(0, "<title type=\"main\">GENESIS</title>"), (1, "text")], options: off)
         #expect(m.text == "1text")
         #expect(m.spans.allSatisfy { if case .block(let role) = $0.attribute { !role.isHeading } else { true } })
@@ -152,14 +151,14 @@ struct OSISElementMappingTests {
         #expect(on.texts(of: .block(.s1)) == ["BETH"])
         #expect(on.verses.map(\.verse) == [8, 9])
         #expect(on.words.filter { $0.verse == 9 }.count == 5)          // the heading takes no word indexes
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         #expect(parse([(8, "keep"), (9, entry)], options: off).text == "8keep\n9How can a young man")
     }
 
     @Test func aSectionTitleAndAnAcrosticLetterInOnePreverseRegion() {
         // BSB Psalm 119:1: a section title, then the letter as a paragraph.
         let entry = #"<div type="x-milestone" subType="x-preverse" sID="pv"/><div sID="s" type="section"/><title canonical="false" type="sub">Your Word Is a Lamp </title> <div sID="p" type="x-p"/>ALEPH <div eID="p" type="x-p"/> <lg sID="g"/><l level="1" sID="l"/> <div type="x-milestone" subType="x-preverse" eID="pv"/>Blessed are those"#
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         #expect(parse([(1, entry)], options: off).text == "1Blessed are those")
         let on = parse([(1, entry)])
         #expect(on.texts(of: .block(.s1)) == ["Your Word Is a Lamp", "ALEPH"])
@@ -168,7 +167,7 @@ struct OSISElementMappingTests {
 
     @Test func aTitleInsideAPreverseRegionKeepsItsOwnRole() {
         let entry = #"<div type="x-milestone" subType="x-preverse" sID="pv"/><title canonical="true" type="acrostic">BETH.</title> <div type="x-milestone" subType="x-preverse" eID="pv"/>Wherewithal"#
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         let m = parse([(9, entry)], options: off)
         #expect(m.texts(of: .block(.qa)).isEmpty)                       // canonical, but filed with the headings (owner, web view, 2026-11-03)
         #expect(m.text == "9Wherewithal")
@@ -214,7 +213,7 @@ struct OSISQuoteTests {
     }
 
     @Test func theConfSettingTurnsDefaultMarksOffButNotExplicitOnes() {
-        var off = OSISParser.Options(); off.quoteMarks = false     // OSISqToTick=false
+        var off = TestOptions(); off.quoteMarks = false     // OSISqToTick=false
         #expect(parse(#"<q>plain</q> <q marker="«">kept</q>"#, options: off).text == "1plain «kept«")
     }
 
@@ -238,7 +237,7 @@ struct OSISQuoteTests {
     }
 
     @Test func redLetterOffKeepsTheMarks() {
-        var off = OSISParser.Options(); off.redLetter = false
+        var off = TestOptions(); off.redLetter = false
         let m = parse(#"<q sID="a" who="Jesus"/>Come<q eID="a" who="Jesus"/>"#, options: off)
         #expect(m.text == "1\"Come\"")
         #expect(m.texts(of: .redLetter).isEmpty)
@@ -252,7 +251,7 @@ struct OSISQuoteTests {
         // WEB shape: milestone quotes inside a footnote (its conf sets OSISqToTick=false).
         let osis = #"them<note>Hebrew: <q sID="x" type="x-footnote" who="unknown"/>them<q eID="x" type="x-footnote" who="unknown"/></note>"#
         #expect(parse(osis).notes.first?.text == "Hebrew: \"them\"")
-        var off = OSISParser.Options(); off.quoteMarks = false
+        var off = TestOptions(); off.quoteMarks = false
         #expect(parse(osis, options: off).notes.first?.text == "Hebrew: them")
     }
 
@@ -279,7 +278,7 @@ struct OSISNoteTests {
     }
 
     @Test func footnotesOffDropsMarkerAndNote() {
-        var off = OSISParser.Options(); off.footnotes = false
+        var off = TestOptions(); off.footnotes = false
         let m = parse("a<note>body</note>b", options: off)
         #expect(m.text == "1ab")
         #expect(m.notes.isEmpty)
@@ -330,7 +329,7 @@ struct OSISVerseTests {
     }
 
     @Test func verseNumbersOffKeepsRangesButNoMarkerText() {
-        var off = OSISParser.Options(); off.verseNumbers = false
+        var off = TestOptions(); off.verseNumbers = false
         let m = parse([(1, "one"), (2, "two")], options: off)
         #expect(m.text == "one two")
         #expect(m.verseText(2) == "two")
@@ -347,7 +346,7 @@ struct OSISVerseTests {
     @Test func markerIsNotInsideAWordSpan() {
         let m = parse([(1, #"<w lemma="strong:G1">a</w>"#), (2, #"<w lemma="strong:G2">b</w>"#)])
         #expect(m.text == "1a 2b")
-        #expect(m.texts(of: .word(lemma: "strong:G2", morph: nil)) == ["b"])
+        #expect(m.texts(of: .word(LexicalData.parse(lemma: "strong:G2", morph: nil))) == ["b"])
         #expect(m.texts(of: .verseNumber(2)) == ["2"])
     }
 }
@@ -456,7 +455,7 @@ struct OSISOptionTests {
     }
 
     @Test func variantsSecondaryAndAll() {
-        var o = OSISParser.Options(); o.variants = .secondary
+        var o = TestOptions(); o.variants = .secondary
         #expect(parse(variantOSIS, options: o).text == "1before secondary after")
         o.variants = .all
         #expect(parse(variantOSIS, options: o).text == "1before primarysecondary after")
@@ -469,24 +468,24 @@ struct OSISOptionTests {
     }
 
     @Test func strongsMarkersAreInsertedAfterTheirWord() {
-        var o = OSISParser.Options(); o.strongsMarkers = true
+        var o = TestOptions(); o.strongsMarkers = true
         let m = parse(#"<w lemma="strong:H07225 strong:H0430">In</w> <w lemma="strong:G1161">de</w>"#, options: o)
         #expect(m.text == "1In<07225><0430> de<1161>")
-        #expect(m.texts(of: .strongs("strong:H07225")) == ["<07225>"])
-        #expect(m.texts(of: .strongs("strong:H0430")) == ["<0430>"])
-        #expect(m.texts(of: .word(lemma: "strong:H07225 strong:H0430", morph: nil)) == ["In"])
+        #expect(m.texts(of: .strongs(StrongsNumber.parse("strong:H07225")!)) == ["<07225>"])
+        #expect(m.texts(of: .strongs(StrongsNumber.parse("strong:H0430")!)) == ["<0430>"])
+        #expect(m.texts(of: .word(LexicalData.parse(lemma: "strong:H07225 strong:H0430", morph: nil))) == ["In"])
     }
 
     @Test func morphMarkersUseTheCodeAfterTheSchemeInParentheses() {
         // SWORD prints "(PREP)", not "<PREP>" (osisxhtml.cpp processMorph; checked against the Phase 0 dumps).
-        var o = OSISParser.Options(); o.morphMarkers = true
+        var o = TestOptions(); o.morphMarkers = true
         let m = parse(#"<w lemma="strong:G1" morph="robinson:V-AAI">say</w>"#, options: o)
         #expect(m.text == "1say(V-AAI)")
-        #expect(m.texts(of: .morph("robinson:V-AAI")) == ["(V-AAI)"])
+        #expect(m.texts(of: .morph(MorphologyCode.parse("robinson:V-AAI")!)) == ["(V-AAI)"])
     }
 
     @Test func aTGOrTHPrefixIsDroppedFromMorphMarkersOnlyBeforeADigit() {
-        var o = OSISParser.Options(); o.morphMarkers = true
+        var o = TestOptions(); o.morphMarkers = true
         #expect(parse(#"<w morph="strongMorph:TH8799">a</w>"#, options: o).text == "1a(8799)")
         #expect(parse(#"<w morph="strongMorph:TG5656">a</w>"#, options: o).text == "1a(5656)")
         #expect(parse(#"<w morph="robinson:T-NSM">a</w>"#, options: o).text == "1a(T-NSM)")   // article, not a prefix
@@ -497,23 +496,23 @@ struct OSISOptionTests {
         // KJV carries "lemma.TR:" Greek lemmas next to the Strong's number. SWORD's OSISLemma
         // filter removes them while the "Lemmas" option is off (the app never turns it on),
         // so only the Strong's number is printed: `<3056>`, not `<3056><λόγος>`.
-        var o = OSISParser.Options(); o.strongsMarkers = true
+        var o = TestOptions(); o.strongsMarkers = true
         let m = parse("<w lemma=\"strong:G3056 lemma.TR:\u{03BB}\u{03CC}\u{03B3}\u{03BF}\u{03C2}\">Word</w>", options: o)
         #expect(m.text == "1Word<3056>")
         // The data stays on the word, so a tap can still show the lemma.
-        #expect(m.spans.contains { $0.attribute == .word(lemma: "strong:G3056 lemma.TR:\u{03BB}\u{03CC}\u{03B3}\u{03BF}\u{03C2}", morph: nil) })
+        #expect(m.spans.contains { $0.attribute == .word(LexicalData.parse(lemma: "strong:G3056 lemma.TR:\u{03BB}\u{03CC}\u{03B3}\u{03BF}\u{03C2}", morph: nil)) })
     }
 
     @Test func aSelfClosingWordStillPrintsItsMarkers() {
         // The KJV's unplaced articles: <w lemma= morph=/> with no text of its own.
-        var o = OSISParser.Options(); o.strongsMarkers = true; o.morphMarkers = true
+        var o = TestOptions(); o.strongsMarkers = true; o.morphMarkers = true
         let m = parse(#"<w lemma="strong:G3588" morph="robinson:T-NSF" src="13"/><w lemma="strong:G2532" morph="robinson:CONJ">And</w>"#, options: o)
         #expect(m.text == "1<3588>(T-NSF)And<2532>(CONJ)")
         #expect(m.words.count == 1)                           // no word anchor for an empty word
     }
 
     @Test func aGOrHIsDroppedFromLemmaMarkersOnlyBeforeADigit() {
-        var o = OSISParser.Options(); o.strongsMarkers = true
+        var o = TestOptions(); o.strongsMarkers = true
         #expect(parse(#"<w lemma="strong:H07225">a</w>"#, options: o).text == "1a<07225>")
         #expect(parse(#"<w lemma="x-Strongs:G1">a</w>"#, options: o).text == "1a<1>")
         #expect(parse(#"<w lemma="lemma:Hades">a</w>"#, options: o).text == "1a<Hades>")
@@ -569,7 +568,7 @@ struct OSISRobustnessTests {
 
     @Test func anEmptyLemmaOrMorphAttributeIsNoLexicalDataAtAll() {
         let m = parse(#"<w lemma="" morph="">x</w>"#)
-        #expect(m.texts(of: .word(lemma: nil, morph: nil)) == ["x"])
+        #expect(m.texts(of: .word(LexicalData.parse(lemma: nil, morph: nil))) == ["x"])
     }
 
     @Test func junkDoesNotCrash() {

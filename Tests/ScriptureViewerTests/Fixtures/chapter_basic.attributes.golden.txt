@@ -1,7 +1,7 @@
 0+1 [1] NSBaselineOffset=5 NSColor=#000000 NSFont=HelveticaNeue@10.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureVerse=1
 1+17 [In the beginning ] NSColor=#000000 NSFont=HelveticaNeue@14.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureVerse=1
-18+3 [God] NSColor=#000000 NSFont=HelveticaNeue@14.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureStrongs=strong:H07225 scriptureVerse=1
-21+7 [<07225>] NSBaselineOffset=5 NSColor=#7F7F7F NSFont=HelveticaNeue-Italic@8.0+I NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureStrongs=strong:H07225 scriptureVerse=1
+18+3 [God] NSColor=#000000 NSFont=HelveticaNeue@14.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureStrongs=strong:H7225 scriptureVerse=1
+21+7 [<07225>] NSBaselineOffset=5 NSColor=#7F7F7F NSFont=HelveticaNeue-Italic@8.0+I NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureStrongs=strong:H7225 scriptureVerse=1
 28+34 [ created the heaven and the earth.] NSColor=#000000 NSFont=HelveticaNeue@14.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureVerse=1
 62+1 [ ] NSColor=#000000 NSFont=HelveticaNeue@14.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0)
 63+1 [2] NSBaselineOffset=5 NSColor=#000000 NSFont=HelveticaNeue@10.0 NSParagraphStyle=para(lh:19.60,head:0.0,first:0.0) scriptureVerse=2

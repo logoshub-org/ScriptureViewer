@@ -70,11 +70,10 @@ final class ParserParityTests: XCTestCase {
                 verse += 1
             }
         }
-        var options = OSISParser.Options()
-        options.footnotes = true
-        let parser = GBFParser(options: options, profile: ScriptureContentProfile.commentary)
-        let single = try ParseTiming.median { _ = parser.parse(one) }
-        let longer = try ParseTiming.median { _ = parser.parse(many) }
+        let parser = GBFParser(profile: ScriptureContentProfile.commentary)
+        let shown = Presentation()
+        let single = try ParseTiming.median { _ = parser.parse(one).present(shown) }
+        let longer = try ParseTiming.median { _ = parser.parse(many).present(shown) }
         print("TIMING GBF TFG Matthew 1: " + ParseTiming.describe(single) + " once, " + ParseTiming.describe(longer) + " eight times")
         XCTAssertLessThan(longer / single, ParseTiming.limit, "eight times the text took " + String(longer / single) + " times as long")
     }
@@ -130,30 +129,33 @@ final class ParserParityTests: XCTestCase {
                 }
             }
             // The GBF parser with its other line rule.
-            out += ModelDigest.of(pick.file + " gbf preserve", GBFParser(lineBreaks: GBFParser.LineBreaks.preserve).parse(ChapterEntries.shown(entries)))
+            out += ModelDigest.of(pick.file + " gbf preserve",
+                                  GBFParser(lineBreaks: GBFParser.LineBreaks.preserve).parse(ChapterEntries.shown(entries)).present(Presentation()))
         }
         var k = 0
         for sample in try strings("tei_samples") {
-            out += ModelDigest.of("tei " + String(k), TEIParser(options: TEIParser.Options(module: "StrongsGreek")).parse(sample))
+            out += ModelDigest.of("tei " + String(k), TEIParser(options: TEIParser.Options(module: "StrongsGreek")).parse(sample).present(Presentation()))
             k += 1
         }
         k = 0
         for sample in try strings("thml_samples") {
-            var options = ThMLParser.Options(module: "TSK")
-            options.strongs = true
-            options.morphology = true
-            out += ModelDigest.of("thml " + String(k), ThMLParser(options: options).parse(sample))
+            let options = ThMLParser.Options(module: "TSK")
+            var markers = Presentation()
+            markers.strongs = true
+            markers.morphology = true
+            out += ModelDigest.of("thml " + String(k), ThMLParser(options: options).parse(sample).present(markers))
             out += ModelDigest.of("thml commentary " + String(k),
                           ThMLParser(options: options, profile: ScriptureContentProfile.commentary)
-                              .parse([ChapterEntries.Entry(verse: 1, text: sample), ChapterEntries.Entry(verse: 2, text: sample)]))
+                              .parse([ChapterEntries.Entry(verse: 1, text: sample), ChapterEntries.Entry(verse: 2, text: sample)])
+                              .present(markers))
             k += 1
         }
         k = 0
         for sample in try strings("plain_samples") {
-            out += ModelDigest.of("plain " + String(k), PlainTextParser().parse(sample))
+            out += ModelDigest.of("plain " + String(k), PlainTextParser().parse(sample).full)
             var preserve = PlainTextParser.Options()
             preserve.lineBreaks = PlainTextParser.Options.LineBreaks.preserve
-            out += ModelDigest.of("plain preserve " + String(k), PlainTextParser(options: preserve).parse(sample))
+            out += ModelDigest.of("plain preserve " + String(k), PlainTextParser(options: preserve).parse(sample).full)
             k += 1
         }
         return out

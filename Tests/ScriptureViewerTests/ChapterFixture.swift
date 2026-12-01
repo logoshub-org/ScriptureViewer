@@ -21,16 +21,16 @@ enum ChapterFixture {
 		.init(verse: 5, osis: "Second paragraph \u{1D50A} with <hi type=\"bold\">bold<hi type=\"italic\">both</hi></hi><hi type=\"italic\">italic</hi> repair, <hi type=\"small\">small print</hi>, and a <reference osisRef=\"John.3.16\">link</reference>."),
 	]
 
-	static func options() -> OSISParser.Options {
-		var options = OSISParser.Options()
-		options.strongsMarkers = true
-		options.morphMarkers = true
-		options.footnotes = true
-		options.redLetter = true
-		return options
+	static func presentation() -> Presentation {
+		var shown = Presentation()
+		shown.strongs = true
+		shown.morphology = true
+		shown.footnotes = true
+		shown.redLetter = true
+		return shown
 	}
 
 	static func chapter() -> ScriptureText {
-		OSISParser(options: options()).parse(entries)
+		OSISParser().parse(entries).present(presentation())
 	}
 }

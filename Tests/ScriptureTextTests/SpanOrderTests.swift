@@ -52,7 +52,7 @@ struct SpanOrderTests {
     }
 
     @Test func aRoundTripThroughJSONKeepsTheSpansAndTheirLookups() throws {
-        let model = ScriptureText(text: "1In the beginning", spans: [span(3, 3, .word(lemma: "strong:H7225", morph: nil)), span(0, 1, .verseNumber(1))],
+        let model = ScriptureText(text: "1In the beginning", spans: [span(3, 3, .word(LexicalData.parse(lemma: "strong:H7225", morph: nil))), span(0, 1, .verseNumber(1))],
                                   verses: [.init(verse: 1, start: 0, length: 17)], words: [.init(verse: 1, index: 0, start: 3, length: 3)])
         let copy = try JSONDecoder().decode(ScriptureText.self, from: try JSONEncoder().encode(model))
         #expect(copy == model)
@@ -67,12 +67,12 @@ struct SpanOrderTests {
         let spans = [
             span(0, 60, .redLetter),                                  // long, not tappable: does not hold up the search
             span(2, 30, .link(target: "osis:Gen.1.1")),               // a long link over words
-            span(4, 3, .word(lemma: "strong:H1", morph: nil)),
-            span(8, 3, .word(lemma: "strong:H2", morph: nil)),
-            span(9, 1, .strongs("strong:H2")),                        // a marker inside a word inside the link
+            span(4, 3, .word(LexicalData.parse(lemma: "strong:H1", morph: nil))),
+            span(8, 3, .word(LexicalData.parse(lemma: "strong:H2", morph: nil))),
+            span(9, 1, .strongs(StrongsNumber.parse("strong:H2")!)),                        // a marker inside a word inside the link
             span(40, 2, .verseNumber(2)),
             span(40, 2, .verseNumber(3)),                             // a tie: the first in order wins
-            span(50, 4, .word(lemma: "strong:H3", morph: nil)),
+            span(50, 4, .word(LexicalData.parse(lemma: "strong:H3", morph: nil))),
         ]
         let model = ScriptureText(text: text, spans: spans, verses: [.init(verse: 1, start: 0, length: 40), .init(verse: 2, start: 40, length: 20)])
         #expect(model.tapTarget(atUTF16Offset: 1) == nil)
@@ -81,7 +81,7 @@ struct SpanOrderTests {
         #expect(model.tapTarget(atUTF16Offset: 31)?.kind == .scripture)     // the link's last unit
         #expect(model.tapTarget(atUTF16Offset: 32) == nil)                  // just past it
         #expect(model.tapTarget(atUTF16Offset: 41)?.key == "2")
-        #expect(model.tapTarget(atUTF16Offset: 52)?.key == "strong:H3")
+        #expect(model.tapTarget(atUTF16Offset: 52)?.key == "H3")
         #expect(model.tapTarget(atUTF16Offset: 52)?.context.verse == 2)
         // every offset agrees with a model holding only the spans that cover it
         for offset in 0..<60 {
@@ -106,9 +106,9 @@ struct SpanOrderTests {
         let spans: [ScriptureText.Span] = [
             span(0, 5, .block(.s1)),
             span(one, 1, .verseNumber(1)),
-            span(one + 1, 7, .word(lemma: "strong:H835", morph: nil)),
-            span(at("<H835>"), 6, .strongs("strong:H835")),
-            span(at("<V-PAI>"), 7, .morph("robinson:V-PAI")),
+            span(one + 1, 7, .word(LexicalData.parse(lemma: "strong:H835", morph: nil))),
+            span(at("<H835>"), 6, .strongs(StrongsNumber.parse("strong:H835")!)),
+            span(at("<V-PAI>"), 7, .morph(MorphologyCode.parse("robinson:V-PAI")!)),
             span(at("a 2"), 1, .footnote(id: "n1")),
             span(at("are<"), 3, .redLetter),
             span(two, 1, .verseNumber(2)),

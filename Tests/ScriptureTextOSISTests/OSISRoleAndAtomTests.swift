@@ -12,11 +12,11 @@ import ScriptureText
 // Paragraph roles (plan D36, test group 14) and footnote atoms (D37, test
 // group 15). Synthetic fixtures only (D24).
 
-private func parse(_ entries: [(Int, String)], options: OSISParser.Options = .init()) -> ScriptureText {
-    OSISParser(options: options).parse(entries.map { OSISParser.VerseEntry(verse: $0.0, osis: $0.1) })
+private func parse(_ entries: [(Int, String)], options: TestOptions = .init()) -> ScriptureText {
+    options.parse(entries.map { OSISParser.VerseEntry(verse: $0.0, osis: $0.1) })
 }
 
-private func parse(_ osis: String, options: OSISParser.Options = .init()) -> ScriptureText {
+private func parse(_ osis: String, options: TestOptions = .init()) -> ScriptureText {
     parse([(1, osis)], options: options)
 }
 
@@ -66,7 +66,7 @@ struct OSISParagraphRoleTests {
     }
 
     @Test func headingsOffDropsEditorialHeadingsButKeepsCanonicalTitlesAndSpeakers() {
-        var off = OSISParser.Options(); off.headings = false
+        var off = TestOptions(); off.headings = false
         let m = parse([(0, #"<title type="main">GENESIS</title>"#),
                        (1, #"<title type="sub">Editorial</title><title canonical="true" type="psalm">Of David</title><speaker>Bride</speaker>text"#)],
                       options: off)
@@ -122,7 +122,7 @@ struct OSISFootnoteAtomTests {
     @Test func whitespaceKeptInsideANoteBecomesTheSpaceAfterIt() {
         let osis = #"trumpets,<note type="translation">Gr. <rdg>trumpets of signals. </rdg></note>and cried"#
         #expect(parse(osis).text == "1trumpets,\(wj)n and cried")
-        var off = OSISParser.Options(); off.footnotes = false
+        var off = TestOptions(); off.footnotes = false
         #expect(parse(osis, options: off).text == "1trumpets, and cried")
         #expect(parse(osis).anchorTexts == ["trumpets", "and", "cried"])
         #expect(parse(osis, options: off).anchorTexts == ["trumpets", "and", "cried"])
@@ -135,17 +135,17 @@ struct OSISFootnoteAtomTests {
     /// Azeri shape: a note between the parts of a compound (Abba-Father).
     @Test func aNoteIsAWordBoundary() {
         let osis = "آبّا<note n=\"31\">a note</note>-آتا، سنه"
-        var off = OSISParser.Options(); off.footnotes = false
+        var off = TestOptions(); off.footnotes = false
         #expect(parse(osis).anchorTexts == ["آبّا", "آتا", "سنه"])
         #expect(parse(osis, options: off).anchorTexts == ["آبّا", "آتا", "سنه"])
     }
 
     @Test func joinersDoNotMoveWordAnchorsOrOtherSpans() {
-        var off = OSISParser.Options(); off.footnotes = false
+        var off = TestOptions(); off.footnotes = false
         let with = parse(#"<w lemma="strong:H1">earth</w><note>body</note>. <w lemma="strong:H2">and</w>"#)
         let without = parse(#"<w lemma="strong:H1">earth</w><note>body</note>. <w lemma="strong:H2">and</w>"#, options: off)
         #expect(with.anchorTexts == without.anchorTexts)
-        #expect(with.texts(of: .word(lemma: "strong:H2", morph: nil)) == ["and"])
+        #expect(with.texts(of: .word(LexicalData.parse(lemma: "strong:H2", morph: nil))) == ["and"])
         #expect(with.isConsistent)
     }
 }

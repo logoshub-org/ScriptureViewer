@@ -19,7 +19,7 @@ struct HighlightTests {
         return ScriptureText(
             text: text,
             spans: [.init(start: 0, length: 1, attribute: .verseNumber(1)),
-                    .init(start: 17, length: 6, attribute: .strongs("strong:H0430")),
+                    .init(start: 17, length: 6, attribute: .strongs(StrongsNumber.parse("strong:H0430")!)),
                     .init(start: second, length: 1, attribute: .verseNumber(2))],
             verses: [.init(verse: 1, start: 0, length: second - 1), .init(verse: 2, start: second, length: 14)])
     }
@@ -77,9 +77,9 @@ struct HighlightTests {
         let text = "In the beginning God created"
         let u = { (s: String) in s.utf16.count }
         let model = ScriptureText(text: text, spans: [
-            .init(start: 0, length: u("In the beginning"), attribute: .word(lemma: "strong:H07225", morph: nil)),
-            .init(start: u("In the beginning "), length: 3, attribute: .word(lemma: "strong:H0430", morph: nil)),
-            .init(start: u("In the beginning God "), length: 7, attribute: .word(lemma: "strong:H0853 strong:H01254", morph: nil)),
+            .init(start: 0, length: u("In the beginning"), attribute: .word(LexicalData.parse(lemma: "strong:H07225", morph: nil))),
+            .init(start: u("In the beginning "), length: 3, attribute: .word(LexicalData.parse(lemma: "strong:H0430", morph: nil))),
+            .init(start: u("In the beginning God "), length: 7, attribute: .word(LexicalData.parse(lemma: "strong:H0853 strong:H01254", morph: nil))),
         ])
         #expect(model.strongsHits(for: "H07225") == [Highlight(.range(start: 0, length: 16), style: .search)])
         #expect(model.strongsHits(for: "H7225").count == 1, "leading zeros do not matter")

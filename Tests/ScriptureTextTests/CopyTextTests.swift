@@ -25,7 +25,7 @@ struct CopyTextTests {
             text: text,
             spans: [
                 .init(start: 0, length: 1, attribute: .verseNumber(1)),
-                .init(start: markerStart, length: u("<07225>"), attribute: .strongs("strong:H07225")),
+                .init(start: markerStart, length: u("<07225>"), attribute: .strongs(StrongsNumber.parse("strong:H07225")!)),
                 .init(start: noteStart, length: 1, attribute: .footnote(id: "1.1")),
                 .init(start: secondStart, length: 1, attribute: .verseNumber(2)),
             ],

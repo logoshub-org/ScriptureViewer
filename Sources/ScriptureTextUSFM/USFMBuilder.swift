@@ -32,7 +32,6 @@ final class USFMBuilder {
 
     private let options: USFMParser.Options
     private let out: ScriptureTextBuilder
-    private let transforms: TextTransforms
 
     /// Reading the book's own lines before its first chapter: its titles and introduction, not its chapter label.
     var inPrelude = false
@@ -60,7 +59,7 @@ final class USFMBuilder {
     private var publishedLabel = ""
 
     private struct ParagraphState { var role: ParagraphRole?; var handle: ScriptureTextBuilder.SpanHandle? }
-    private struct HeadingState { var role: ParagraphRole; var handle: ScriptureTextBuilder.SpanHandle?; var shown: Bool }
+    private struct HeadingState { var role: ParagraphRole; var handle: ScriptureTextBuilder.SpanHandle?; var shown: Bool; var gated: Bool }
     private var paragraph: ParagraphState?
     private var heading: HeadingState?
 
@@ -104,13 +103,8 @@ final class USFMBuilder {
 
     init(options: USFMParser.Options) {
         self.options = options
-        self.transforms = TextTransforms(greekAccents: options.greekAccents, hebrewPoints: options.hebrewPoints,
-                                         hebrewCantillation: options.hebrewCantillation)
         var shared = ScriptureTextBuilder.Options()
         shared.verseNumbers = options.verseNumbers
-        shared.versePerLine = options.versePerLine
-        shared.strongsMarkers = options.strongsMarkers
-        shared.morphMarkers = options.morphMarkers
         out = ScriptureTextBuilder(options: shared)
         out.beginVerse(0)                            // text before the first verse: headings, the introduction
     }
@@ -126,10 +120,10 @@ final class USFMBuilder {
         }
     }
 
-    func finish() -> ScriptureText {
+    func finish() -> ParsedText {
         if pendingVerse != nil { beginPendingVerse() }
         endBlock()
-        return out.finish()
+        return out.finishParsed()
     }
 
     /// Whether a skipped region swallowed the token.
@@ -329,7 +323,7 @@ final class USFMBuilder {
         // the `//` of a URL).
         var raw = original.contains("~") ? original.replacingOccurrences(of: "~", with: "\u{00A0}") : original
         if raw.contains("//") { raw = Self.withoutOptionalLineBreaks(raw) }
-        raw = transforms.apply(raw)
+        // Accents and points are taken out when presenting (D47, D269).
         // As OSIS: the divine name is capitals, and the styler draws all but the first letter smaller.
         if divineNameDepth > 0 { raw = raw.uppercased() }
         if out.inNote {
@@ -492,18 +486,22 @@ final class USFMBuilder {
         endBlock()
         out.blockBreak()
         // As OSIS: a canonical heading (a Psalm title) shows even with headings off.
-        let shown = options.headings || canonical
-        if shown { out.clearBreakCount() }               // a shown heading carries its own space
+        // Every heading is written; one the Headings option shows is gated (D269).
+        let shown = true
+        let gated = !canonical
+        if shown { out.clearBreakCount(gated: gated) }   // a shown heading carries its own space
         out.headingDepth += 1
         if !role.isCanonical { out.editorialDepth += 1 }
-        heading = HeadingState(role: role, handle: shown ? out.openSpan(block: false) : nil, shown: shown)
+        if gated { out.beginGate(GateKind.heading) }
+        heading = HeadingState(role: role, handle: shown ? out.openSpan(block: false) : nil, shown: shown, gated: gated)
     }
 
     private func closeHeading() {
         guard let current = heading else { return }
         while !characters.isEmpty { closeTopCharacter() }
         if let handle = current.handle { out.closeSpan(handle, as: ScriptureText.Attribute.block(current.role)) }
-        out.markHeadingEnd()
+        out.markHeadingEnd(gated: current.gated, endsWhenHidden: true)
+        if current.gated { out.endGate() }
         out.headingDepth -= 1
         if !current.role.isCanonical { out.editorialDepth -= 1 }
         heading = nil
@@ -532,7 +530,7 @@ final class USFMBuilder {
         let spanned: Bool
         switch style {
         case .plain: spanned = false
-        case .redLetter: spanned = options.redLetter
+        case .redLetter: spanned = true                  // red letter off is presenting's
         default: spanned = true
         }
         if style == USFMMarker.CharacterStyle.word {
@@ -560,7 +558,7 @@ final class USFMBuilder {
             }
             var started = false
             if let handle = frame.handle {
-                started = out.closeSpan(handle, as: ScriptureText.Attribute.word(lemma: data.lemma, morph: data.morph)) != nil
+                started = out.closeSpan(handle, as: ScriptureTextBuilder.wordAttribute(lemma: data.lemma, morph: data.morph)) != nil
             }
             if started { out.emitWordMarkers(lemma: data.lemma, morph: data.morph) }
         case .link:
@@ -690,7 +688,7 @@ final class USFMBuilder {
             out.discardNote()                            // a hidden heading's note is hidden with it
         } else {
             out.finishNote(id: noteID, kind: noteIsCrossReference ? ScriptureText.Note.Kind.crossReference : ScriptureText.Note.Kind.footnote,
-                           show: noteIsCrossReference ? options.crossReferences : options.footnotes)
+                           show: true)                   // gated by kind when presenting
         }
         noteName = nil
         noteDropping = false

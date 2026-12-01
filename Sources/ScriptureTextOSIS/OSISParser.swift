@@ -26,27 +26,15 @@ public struct OSISParser: Sendable {
         }
     }
 
-    /// Display options. SWORD used to apply these in its render filters; raw
-    /// entries are unfiltered, so the parser does.
+    /// The module's settings (plan D269): what its conf and its markup decide, not the reader. The reader's options (headings,
+    /// notes, Strong's and morphology markers, red letter, verse per line, accents and points) are applied by
+    /// `ParsedText.present`.
     public struct Options: Sendable, Equatable {
         public enum Variants: Sendable, Equatable {
             case primary, secondary, all
         }
 
-        public var headings = true
-        public var redLetter = true
-        public var footnotes = true
-        /// Notes of `type="crossReference"` (marker "x"). SWORD gates these by
-        /// their own option, separate from `footnotes`.
-        public var crossReferences = true
-        /// Start every verse on its own line (the app's "verse per line").
-        public var versePerLine = false
-        /// Insert marker runs such as `<07225>` after Strong's-tagged words.
-        public var strongsMarkers = false
-        /// Insert marker runs for morphology codes.
-        public var morphMarkers = false
-        /// Which reading to keep where a module offers variants (LXX).
-        /// Primary is what the app has always shown.
+        /// Which reading to keep where a module offers variants (LXX). Primary is what the app has always shown.
         public var variants: Variants = .primary
         /// Show the verse number at the start of each verse.
         public var verseNumbers = true
@@ -55,17 +43,6 @@ public struct OSISParser: Sendable {
         /// `OSISqToTick` setting, which SWORD treats as on unless the conf says
         /// `false`; an explicit `marker` (even an empty one) always wins.
         public var quoteMarks = true
-
-        /// Keep Greek accents, Hebrew vowel points and Hebrew cantillation
-        /// (D47); false removes them from the text and from note text.
-        public var greekAccents = true
-        public var hebrewPoints = true
-        public var hebrewCantillation = true
-
-        var textTransforms: TextTransforms {
-            TextTransforms(greekAccents: greekAccents, hebrewPoints: hebrewPoints,
-                           hebrewCantillation: hebrewCantillation)
-        }
 
         public init() {}
     }
@@ -79,23 +56,25 @@ public struct OSISParser: Sendable {
     }
 
     /// Parses one chapter (or one entry) as a **single stream**: the element
-    /// stack carries across entries, because OSIS containers span verses.
+    /// stack carries across entries, because OSIS containers span verses. The
+    /// result holds everything a reader's option can show; `present` it for a
+    /// reader's options (plan D269).
     ///
     /// `identity` says which chapter this is (the host knows; the parser does
     /// not) and is carried on the result for word references (D41).
-    public func parse(_ entries: [VerseEntry], identity: PassageIdentity? = nil) -> ScriptureText {
+    public func parse(_ entries: [VerseEntry], identity: PassageIdentity? = nil) -> ParsedText {
         var builder = OSISBuilder(options: options)
         for entry in entries {
             if profile.buildsVerseRanges { builder.beginVerse(entry.verse) }
             MarkupTokenizer.tokenize(entry.osis, into: &builder)
         }
         var result = builder.finish()
-        result.identity = identity
+        result.full.identity = identity
         return result
     }
 
     /// Parses a single OSIS fragment (a dictionary entry, an "about" page).
-    public func parse(osis: String) -> ScriptureText {
+    public func parse(osis: String) -> ParsedText {
         var builder = OSISBuilder(options: options)
         MarkupTokenizer.tokenize(osis, into: &builder)
         return builder.finish()
