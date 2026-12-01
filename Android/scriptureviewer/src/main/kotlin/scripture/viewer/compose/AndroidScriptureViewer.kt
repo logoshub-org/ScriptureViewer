@@ -176,6 +176,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
 
     override fun scroll(toVerse: Int, animated: Boolean) = view.scrollToVerse(toVerse, animated)
     override fun scroll(toOffset: Double, animated: Boolean) = view.scrollToOffset(toOffset, animated)
+    override fun reveal(textOffset: Int, coveredBelow: Double, animated: Boolean) = view.reveal(textOffset, coveredBelow, animated)
     override fun focus(verse: Int) = view.focusVerse(verse)
     override fun clearFocus() = view.clearVerseFocus()
     override fun clearSelection() = view.clearSelection()

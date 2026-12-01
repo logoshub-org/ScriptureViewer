@@ -44,11 +44,11 @@ public struct DetailContent: Equatable, Sendable {
         for (index, section) in sections.enumerated() {
             if index > 0 { result.text += "\n\n" }
             if let title = section.title, !title.isEmpty {
-                let start = result.text.utf16.count
+                let start = CodePoints.utf16Length(result.text)
                 result.text += title + "\n"
-                spans.append(ScriptureText.Span(start: start, length: title.utf16.count, attribute: .bold))
+                spans.append(ScriptureText.Span(start: start, length: CodePoints.utf16Length(title), attribute: .bold))
             }
-            let shift = result.text.utf16.count
+            let shift = CodePoints.utf16Length(result.text)
             result.text += section.text.text
             var renamed: [String: String] = [:]
             for note in section.text.notes {

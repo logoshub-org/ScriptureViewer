@@ -204,8 +204,8 @@ extension ScriptureTextStylerTests {
 }
 
 extension ScriptureTextStylerTests {
-	/// With `lexicalLinks`, a word that carries a Strong's number or a morphology code is underlined in the marker colour; a word
-	/// without lexical data, and every word without `lexicalLinks`, is not (plan D269).
+	/// With `lexicalLinks`, a word that carries a Strong's number or a morphology code is marked for the viewer's own underline in the
+	/// marker colour, not the system's; a word without lexical data, and every word without `lexicalLinks`, is not (plan D269, 0.3.1).
 	func testLexicalLinksUnderlineTaggedWordsQuietly() {
 		let osis = "In the <w lemma=\"strong:H7225\">beginning</w> God <w morph=\"robinson:N-NSF\">created</w>."
 		let model = OSISParser().parse([.init(verse: 1, osis: osis)]).present(Presentation())
@@ -214,11 +214,40 @@ extension ScriptureTextStylerTests {
 		let text = linked.string as NSString
 		for word in ["beginning", "created"] {
 			let at = text.range(of: word).location
-			XCTAssertEqual(linked.attribute(.underlineStyle, at: at, effectiveRange: nil) as? Int, NSUnderlineStyle.single.rawValue, word)
-			XCTAssertEqual(linked.attribute(.underlineColor, at: at, effectiveRange: nil) as? UIColor, ScriptureTextTheme().markerColor, word)
-			XCTAssertNil(plain.attribute(.underlineStyle, at: at, effectiveRange: nil), "\(word) without lexicalLinks")
+			XCTAssertEqual(linked.attribute(ScriptureTextStyler.linkUnderline, at: at, effectiveRange: nil) as? UIColor,
+			               ScriptureTextTheme().markerColor, word)
+			XCTAssertNil(linked.attribute(.underlineStyle, at: at, effectiveRange: nil), "\(word): not the system's underline")
+			XCTAssertNil(plain.attribute(ScriptureTextStyler.linkUnderline, at: at, effectiveRange: nil), "\(word) without lexicalLinks")
 		}
-		XCTAssertNil(linked.attribute(.underlineStyle, at: text.range(of: "God").location, effectiveRange: nil), "an untagged word")
+		XCTAssertNil(linked.attribute(ScriptureTextStyler.linkUnderline, at: text.range(of: "God").location, effectiveRange: nil),
+		             "an untagged word")
+	}
+
+	/// The underline stops short of each end of its word, so two linked words a space apart have two lines with a clear gap: a tenth
+	/// of the font size at each end, never more than a fifth of the word's width (0.3.1).
+	func testALinkUnderlineStopsShortOfEachEndOfItsWord() {
+		let osis = "In the <w lemma=\"strong:H7225\">beginning</w> <w lemma=\"strong:H430\">God</w>."
+		let model = OSISParser().parse([.init(verse: 1, osis: osis)]).present(Presentation())
+		let linked = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme(lexicalLinks: true))
+		let text = linked.string as NSString
+		let beginning = text.range(of: "beginning"), god = text.range(of: "God")
+		// ten points a character, so the edges are easy to follow
+		let segments = LinkUnderline.segments(in: linked, range: NSRange(location: 0, length: linked.length), baseline: 20) {
+			CGFloat($0 * 10)
+		}
+		XCTAssertEqual(segments.count, 2, "one line for each linked word")
+		guard segments.count == 2 else { return }
+		let size = (linked.attribute(.font, at: beginning.location, effectiveRange: nil) as? UIFont)?.pointSize ?? 17
+		let inset = LinkUnderline.inset(width: CGFloat(beginning.length * 10), fontSize: size)
+		XCTAssertGreaterThan(inset, 0)
+		XCTAssertEqual(segments[0].rect.minX, CGFloat(beginning.location * 10) + inset, accuracy: 0.001)
+		XCTAssertEqual(segments[0].rect.maxX, CGFloat(NSMaxRange(beginning) * 10) - inset, accuracy: 0.001)
+		XCTAssertGreaterThan(segments[1].rect.minX - segments[0].rect.maxX, 10, "the gap is wider than the space between the words")
+		XCTAssertEqual(segments[1].rect.maxX, CGFloat(NSMaxRange(god) * 10) - LinkUnderline.inset(width: 30, fontSize: size), accuracy: 0.001)
+		XCTAssertGreaterThan(segments[0].rect.minY, 20, "below the baseline")
+		XCTAssertEqual(segments[0].colour, ScriptureTextTheme().markerColor)
+		// a one-letter word keeps most of its line
+		XCTAssertEqual(LinkUnderline.inset(width: 8, fontSize: 40), 1.6, accuracy: 0.001)
 	}
 }
 #endif

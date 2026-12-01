@@ -53,6 +53,57 @@ final class ParserParityTests: XCTestCase {
     #endif
 
     /// The warm-up runs as Kotlin (it is for Android).
+    /// A dictionary entry's link after Hebrew with points and a transliteration with accents (as Strong's Hebrew entries are): the link
+    /// covers its own text on both platforms (the Android study panel showed it over other letters, D271).
+    func testAThMLLinkAfterHebrewAndAccentsCoversItsOwnText() throws {
+        let raw = "<a name=\"07965\"><b>7965</b></a><br /> שָׁלוֹם<br /> [shâlôm] \\<i>shaw-lome'</i>\\<br /> From <a href=\"sword://StrongsRealHebrew/07999\">7999</a>; <i>safe</i>, i.e. {well}."
+        let text = ThMLParser(options: ThMLParser.Options(module: "StrongsRealHebrew"), profile: ScriptureContentProfile.dictionary)
+            .parse(raw).present(Presentation())
+        var linked: [String] = []
+        for span in text.spans {
+            switch span.attribute {
+            case .link:
+                linked.append(text.substring(utf16Start: span.start, length: span.length) ?? "?")
+            default:
+                break
+            }
+        }
+        XCTAssertEqual(linked, ["7999"], text.text)
+    }
+
+    /// Text joined or shifted after Hebrew keeps its spans on their own text on both platforms: Kotlin's `utf16.count` counts UTF-8
+    /// bytes, so code that measured with it put every span after Hebrew too far along on Android (the study panel's links, D271).
+    func testSpansAfterHebrewStayOnTheirTextWhenJoinedOrShifted() throws {
+        let hebrew = "שָׁלוֹם peace "
+        let link = ScriptureText.Attribute.link(target: "sword://StrongsRealHebrew/07999")
+        let first = ScriptureText(text: hebrew + "7999", spans: [ScriptureText.Span(start: CodePoints.utf16Length(hebrew), length: 4, attribute: link)])
+        let second = ScriptureText(text: hebrew + "H8003", spans: [ScriptureText.Span(start: CodePoints.utf16Length(hebrew), length: 5, attribute: link)])
+        let joined = DetailContent(title: "H7965", sections: [DetailContent.Section(title: "אָב", text: first),
+                                                              DetailContent.Section(title: "N-NSF", text: second)]).combined
+        var linked: [String] = []
+        for span in joined.spans {
+            switch span.attribute {
+            case .link:
+                linked.append(joined.substring(utf16Start: span.start, length: span.length) ?? "?")
+            default:
+                break
+            }
+        }
+        XCTAssertEqual(linked, ["7999", "H8003"], joined.text)
+
+        let headed = first.prependingHeading("אָב father")
+        var underHeading: [String] = []
+        for span in headed.spans {
+            switch span.attribute {
+            case .link:
+                underHeading.append(headed.substring(utf16Start: span.start, length: span.length) ?? "?")
+            default:
+                break
+            }
+        }
+        XCTAssertEqual(underHeading, ["7999"], headed.text)
+    }
+
     func testWarmUpRuns() throws {
         ScriptureModuleSource.warmUp(rounds: 2)
     }

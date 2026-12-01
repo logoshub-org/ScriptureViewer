@@ -105,6 +105,8 @@ public final class ScriptureTextView: UIView {
 
 	private let textView: ReaderTextView
 	private let styler = ScriptureTextStyler()
+	/// Draws the underlines of words shown as links (TextKit 2 holds its delegate weakly).
+	private let linkUnderlines = LinkUnderlineLayout()
 	private var scripture: ScriptureText?
 	private var currentTheme = ScriptureTextTheme()
 	/// The styled text before any highlight, to put back what a highlight covered.
@@ -139,6 +141,7 @@ public final class ScriptureTextView: UIView {
 		textView = ReaderTextView(usingTextLayoutManager: true)
 		super.init(frame: frame)
 		assert(textView.textLayoutManager != nil, "TextKit 2 unavailable — see plan §3")
+		textView.textLayoutManager?.delegate = linkUnderlines
 		textView.isEditable = false
 		textView.isSelectable = true
 		textView.contentInsetAdjustmentBehavior = .never
@@ -703,6 +706,26 @@ public final class ScriptureTextView: UIView {
 		textView.setContentOffset(CGPoint(x: 0, y: min(offset - topLength, maxY)), animated: animated)
 	}
 
+	/// Keeps the character at a UTF-16 offset in view above `coveredBelow` points at the foot of the visible area, which the host is
+	/// about to cover (0.3.1): scrolls only as far as that needs, with a little room, and not at all when the character already shows.
+	/// The limit of the scroll counts the covered part as gone, since a host that shrinks the viewer for its pane does so just after.
+	package func reveal(textOffset offset: Int, coveredBelow: CGFloat, animated: Bool) {
+		guard let rect = rectOfCharacter(atUTF16Offset: offset) else { return }
+		let room: CGFloat = 8
+		let top = textView.contentOffset.y + topLength
+		let bottom = textView.contentOffset.y + textView.bounds.height - bottomLength - max(coveredBelow, 0)
+		var y = textView.contentOffset.y
+		if rect.maxY + room > bottom {
+			y += rect.maxY + room - bottom
+		} else if rect.minY < top {
+			y -= top - rect.minY + room
+		} else {
+			return
+		}
+		let maxY = max(-topLength, textView.contentSize.height - (textView.bounds.height - max(coveredBelow, 0)) + bottomLength)
+		textView.setContentOffset(CGPoint(x: 0, y: min(max(y, -topLength), maxY)), animated: animated)
+	}
+
 	/// The height the text needs at `width`: for a viewer that sizes to its text (a note in a pane) instead of scrolling.
 	package func fittingHeight(width: CGFloat) -> CGFloat {
 		textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
@@ -749,7 +772,16 @@ public final class ScriptureTextView: UIView {
 		super.layoutSubviews()
 		if bounds.size != lastLayoutSize {
 			let hadLaidOut = lastLayoutSize != .zero
+			let sameWidth = bounds.width == lastLayoutSize.width
 			lastLayoutSize = bounds.size
+			// Only the height changed (a host's pane opening or closing below the text, 0.3.1): the text keeps its wrapping, so the
+			// lines stay where they are; re-anchoring to the verse at the top would move them, and undo a `reveal` sent just before.
+			if hadLaidOut && sameWidth && scripture != nil {
+				textView.layoutIfNeeded()
+				let maxY = max(-topLength, textView.contentSize.height - textView.bounds.height + bottomLength)
+				if textView.contentOffset.y > maxY { textView.setContentOffset(CGPoint(x: 0, y: maxY), animated: false) }
+				return
+			}
 			// At the very top, stay there: verse 1's first line lies below any chapter or
 			// psalm heading, so re-anchoring to verse 1 would scroll the heading away.
 			let atTop = textView.contentOffset.y <= -topLength + 1

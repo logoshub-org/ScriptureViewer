@@ -17,7 +17,7 @@ extension ScriptureText {
     /// together the most specific wins: a marker (Strong's, morphology, footnote) over a link,
     /// a link over a verse number, a verse number over a word.
     public func tapTarget(atUTF16Offset offset: Int) -> TapTarget? {
-        guard offset >= 0, offset < text.utf16.count else { return nil }
+        guard offset >= 0, offset < CodePoints.utf16Length(text) else { return nil }
         let context = TapContext(offset: offset, verse: verse(at: offset), wordIndex: wordIndex(at: offset), passage: identity)
 
         // The spans are in start order, and `tapReach` says how far a tappable span reaches up to each one: search for the last

@@ -299,10 +299,10 @@ extension ScriptureText {
     public func prependingHeading(_ heading: String, role: ParagraphRole = .s1) -> ScriptureText {
         let heading = trimmedWhitespace(heading)
         guard !heading.isEmpty else { return self }
-        let shift = heading.utf16.count + 1
+        let shift = CodePoints.utf16Length(heading) + 1
         var result = self
         result.text = heading + "\n" + text
-        result.spans = [Span(start: 0, length: heading.utf16.count, attribute: .block(role))]
+        result.spans = [Span(start: 0, length: CodePoints.utf16Length(heading), attribute: .block(role))]
             + spans.map { Span(start: $0.start + shift, length: $0.length, attribute: $0.attribute) }
         result.verses = verses.map { var verse = $0; verse.start += shift; return verse }
         result.words = words.map { WordAnchor(verse: $0.verse, index: $0.index, start: $0.start + shift, length: $0.length) }

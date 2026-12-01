@@ -179,6 +179,9 @@ public struct ScriptureViewer: UIViewRepresentable {
 
         func scroll(toVerse verse: Int, animated: Bool) { view?.scrollToVerse(verse, animated: animated) }
         func scroll(toOffset offset: Double, animated: Bool) { view?.scroll(toOffset: CGFloat(offset), animated: animated) }
+        func reveal(textOffset: Int, coveredBelow: Double, animated: Bool) {
+            view?.reveal(textOffset: textOffset, coveredBelow: CGFloat(coveredBelow), animated: animated)
+        }
         func focus(verse: Int) { view?.focusVerse(verse) }
         func clearFocus() { view?.clearVerseFocus() }
         func clearSelection() { view?.clearSelection() }

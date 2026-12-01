@@ -106,11 +106,12 @@ internal object ScriptureTextStyler {
                 is ScriptureText.Attribute.StrongsCase, is ScriptureText.Attribute.MorphCase ->
                     styleMarker(result, start, end, theme, sheet.lexicalMarker)
                 is ScriptureText.Attribute.FootnoteCase -> styleMarker(result, start, end, theme, sheet.footnoteMarker)
-                // A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269).
+                // A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269). The underline is
+                // the viewer's own (ReaderTextView draws it), stopping short of each end of the word so words side by side read apart (0.3.1).
                 is ScriptureText.Attribute.WordCase -> {
                     val data = (span.attribute as ScriptureText.Attribute.WordCase).associated0
                     if (theme.lexicalLinks && (!data.strongs.isEmpty || !data.morphology.isEmpty)) {
-                        result.set(QuietUnderlineSpan(theme.markerColor), start, end)
+                        result.set(LinkUnderlineSpan(theme.markerColor), start, end)
                     }
                 }
                 is ScriptureText.Attribute.DivineNameCase -> {
@@ -219,13 +220,20 @@ internal class ParagraphMetricsSpan(private val body: ScriptureTextTheme.LineMet
     }
 }
 
-/** A thin underline in the marker colour (Android 10 and later; a plain underline before), for words that can be tapped. */
-internal class QuietUnderlineSpan(private val colour: Int) : CharacterStyle(), UpdateAppearance {
-    override fun updateDrawState(paint: TextPaint) {
-        paint.isUnderlineText = true
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            paint.underlineColor = colour
-            paint.underlineThickness = paint.textSize / 18f
-        }
-    }
+/**
+ * A word drawn as a link (0.3.1): it changes nothing of the text's look by itself; `ReaderTextView` draws a thin line in `colour` under
+ * it, stopping short of each end of the word (`LinkUnderline`). The platform's underline runs the whole width of the glyphs, so two linked
+ * words a space apart read as one line.
+ */
+internal class LinkUnderlineSpan(val colour: Int) : CharacterStyle() {
+    override fun updateDrawState(paint: TextPaint) {}
+}
+
+/** The measures of a link's underline, at a text size in pixels (as iOS's `LinkUnderline`, in pixels where it has points). */
+internal object LinkUnderline {
+    /** How far the line stops short of each end: a tenth of the text size, never more than a fifth of the word's width. */
+    fun inset(width: Float, textSize: Float): Float = min(textSize * 0.1f, max(width, 0f) * 0.2f)
+    /** How far below the baseline the line's middle is, and how thick it is. */
+    fun offset(textSize: Float, density: Float): Float = max(textSize * 0.13f, 1.5f * density)
+    fun thickness(textSize: Float, density: Float): Float = max(textSize / 18f, density)
 }

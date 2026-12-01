@@ -218,6 +218,9 @@ public struct ScriptureViewerEvents: Sendable {
 public protocol ScriptureViewerDriver: AnyObject {
     func scroll(toVerse verse: Int, animated: Bool)
     func scroll(toOffset offset: Double, animated: Bool)
+    /// Keeps the character at a UTF-16 offset of the text in view, above `coveredBelow` points at the foot of the view that the host is
+    /// about to cover (a pane rising over or under the text): scrolls only as far as that needs, and not at all when it already shows.
+    func reveal(textOffset: Int, coveredBelow: Double, animated: Bool)
     func focus(verse: Int)
     func clearFocus()
     func clearSelection()
@@ -226,6 +229,14 @@ public protocol ScriptureViewerDriver: AnyObject {
     /// The host sent its bars away by itself: the scroll rule counts them as hidden, so a push or a pull brings them back.
     func barWasHidden()
 }
+
+#if !SKIP
+extension ScriptureViewerDriver {
+    /// Added in 0.3.1: a driver written for 0.3.0 (a host's test double) keeps compiling, and ignores it. The package's own views do it.
+    /// Nonisolated, as it touches nothing, so it stands in for any conformance.
+    public nonisolated func reveal(textOffset: Int, coveredBelow: Double, animated: Bool) {}
+}
+#endif
 
 /// What the host holds on to: commands for the reader, and what the reader last said, observable by the host's views.
 ///
@@ -251,6 +262,11 @@ public final class ScriptureViewerController {
 
     public func scroll(toVerse verse: Int, animated: Bool = false) { send { $0.scroll(toVerse: verse, animated: animated) } }
     public func scroll(toOffset offset: Double, animated: Bool = false) { send { $0.scroll(toOffset: offset, animated: animated) } }
+    /// Keeps a spot of the text in view when the host is about to cover the foot of the viewer (0.3.1): the character at `textOffset` (a
+    /// tap's `TapContext.offset`) stays above the `coveredBelow` points the host's pane will take. Nothing moves when it already would.
+    public func reveal(textOffset: Int, coveredBelow: Double = 0, animated: Bool = true) {
+        send { $0.reveal(textOffset: textOffset, coveredBelow: coveredBelow, animated: animated) }
+    }
     public func focus(verse: Int) { focusedVerse = verse; send { $0.focus(verse: verse) } }
     public func clearFocus() { focusedVerse = nil; send { $0.clearFocus() } }
     public func clearSelection() { send { $0.clearSelection() } }

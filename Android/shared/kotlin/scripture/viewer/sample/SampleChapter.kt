@@ -10,6 +10,7 @@ package scripture.viewer.sample
 import android.content.res.AssetManager
 import org.json.JSONArray
 import scripture.text.ChapterEntries
+import scripture.text.Presentation
 import scripture.text.ScriptureContentProfile
 import scripture.text.ScriptureDisplayOptions
 import scripture.text.ScriptureModuleFacts
@@ -39,10 +40,8 @@ object SampleChapter {
     fun parseGBFCommentary(strings: List<String>): ScriptureText {
         val raw = ArrayList<ChapterEntries.Entry>()
         for (index in strings.indices) raw.add(ChapterEntries.Entry(verse = index, text = strings[index]))
-        val options = OSISParser.Options()
-        options.headings = true
-        options.footnotes = true
-        return GBFParser(options = options, profile = ScriptureContentProfile.commentary).parse(ChapterEntries.shown(skip.lib.Array(raw)))
+        // headings and notes shown: a presentation's defaults (0.3.0 parses everything and presents per option)
+        return GBFParser(profile = ScriptureContentProfile.commentary).parse(ChapterEntries.shown(skip.lib.Array(raw))).present(Presentation())
     }
 
     /** The parse alone, which is what the benchmark times. */
@@ -58,23 +57,15 @@ object SampleChapter {
 
         val facts = ScriptureModuleFacts(name = "KJV", sourceType = ScriptureSourceType.osis, versification = "KJV")
         val options = OSISParser.Options()
-        options.headings = display.headings
-        options.redLetter = display.redLetter
-        options.footnotes = display.footnotes
-        options.crossReferences = display.crossReferences
-        options.versePerLine = display.versePerLine
-        options.strongsMarkers = display.strongs
-        options.morphMarkers = display.morph
         options.quoteMarks = facts.osisQToTick
-        val transforms = facts.textTransforms(greekAccents = display.greekAccents, hebrewPoints = display.hebrewPoints,
-                                              hebrewCantillation = display.hebrewCantillation)
-        options.greekAccents = transforms.greekAccents
-        options.hebrewPoints = transforms.hebrewPoints
-        options.hebrewCantillation = transforms.hebrewCantillation
+        // The reader's preferences, through the module's filters, are the presentation's (0.3.0).
+        val presentation = Presentation(display = display, transforms = facts.textTransforms(greekAccents = display.greekAccents,
+            hebrewPoints = display.hebrewPoints, hebrewCantillation = display.hebrewCantillation))
 
         val entries = ArrayList<OSISParser.VerseEntry>()
         for (entry in ChapterEntries.shown(skip.lib.Array(raw))) entries.add(OSISParser.VerseEntry(verse = entry.verse, osis = entry.text))
         return OSISParser(options = options, profile = ScriptureContentProfile.chapter)
             .parse(skip.lib.Array(entries), identity = facts.identity(book = "Ps", chapter = 119))
+            .present(presentation)
     }
 }

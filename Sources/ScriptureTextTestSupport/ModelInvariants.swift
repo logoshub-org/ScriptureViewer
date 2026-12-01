@@ -12,7 +12,7 @@ extension ScriptureText {
     /// Structural invariants every parse must satisfy: spans and verse ranges inside the text, verse ranges in
     /// order, word anchors in order, non-empty and sequential within a verse.
     public var isStructurallyConsistent: Bool {
-        let total = text.utf16.count
+        let total = CodePoints.utf16Length(text)
         for s in spans where s.start < 0 || s.length <= 0 || s.start + s.length > total { return false }
         var previousEnd = 0
         for v in verses {

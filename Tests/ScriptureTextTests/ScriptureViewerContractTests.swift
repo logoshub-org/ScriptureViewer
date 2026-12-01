@@ -15,6 +15,7 @@ struct ScriptureViewerContractTests {
         var calls: [String] = []
         func scroll(toVerse verse: Int, animated: Bool) { calls.append("verse \(verse) \(animated)") }
         func scroll(toOffset offset: Double, animated: Bool) { calls.append("offset \(offset) \(animated)") }
+        func reveal(textOffset: Int, coveredBelow: Double, animated: Bool) { calls.append("reveal \(textOffset) \(coveredBelow) \(animated)") }
         func focus(verse: Int) { calls.append("focus \(verse)") }
         func clearFocus() { calls.append("clearFocus") }
         func clearSelection() { calls.append("clearSelection") }
@@ -28,10 +29,11 @@ struct ScriptureViewerContractTests {
         controller.driver = driver
         controller.scroll(toVerse: 105)
         controller.scroll(toOffset: 120.5, animated: true)
+        controller.reveal(textOffset: 812, coveredBelow: 240)
         controller.focus(verse: 16)
         controller.clearFocus()
         controller.clearSelection()
-        #expect(driver.calls == ["verse 105 false", "offset 120.5 true", "focus 16", "clearFocus", "clearSelection"])
+        #expect(driver.calls == ["verse 105 false", "offset 120.5 true", "reveal 812 240.0 true", "focus 16", "clearFocus", "clearSelection"])
     }
 
     /// The host's own way of bringing the bars back (0.2.12) reaches the view at once, even while a new text is awaited.

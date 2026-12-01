@@ -67,6 +67,7 @@ import scripture.text.TapKind
 import scripture.text.TapTarget
 import scripture.viewer.sample.SampleChapter
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -315,6 +316,66 @@ class ScriptureViewerTests {
 
     // MARK: Verses
 
+    /**
+     * A tap that opens a panel over the foot of the viewer (0.3.1): a spot that will still show does not move the text; one the panel
+     * will cover is brought up just above it, not to the top.
+     */
+    @Test
+    fun revealScrollsOnlyWhenThePanelWouldCoverTheSpot() {
+        val host = showPsalm()
+        val view = viewer()
+        host.controller.scroll(toVerse = 10)
+        val covered = 200.0
+        val (before, high, low) = onMain {
+            val layout = view.textView.layout
+            val pad = view.textView.totalPaddingTop
+            val y = view.scroll.scrollY
+            val visible = view.scroll.height - view.scroll.paddingTop - view.scroll.paddingBottom
+            val high = layout.getLineStart(layout.getLineForVertical(y + view.scroll.paddingTop + visible / 4 - pad))
+            val low = layout.getLineStart(layout.getLineForVertical(y + view.scroll.paddingTop + visible - 40 - pad))
+            Triple(y, high, low)
+        }
+        host.controller.reveal(textOffset = high, coveredBelow = covered, animated = false)
+        onMain { assertEquals("a spot that stays in view does not scroll", before, view.scroll.scrollY) }
+
+        host.controller.reveal(textOffset = low, coveredBelow = covered, animated = false)
+        onMain {
+            val layout = view.textView.layout
+            val line = layout.getLineForOffset(low)
+            val lineBottom = view.textView.totalPaddingTop + layout.getLineBottom(line) - view.scroll.scrollY
+            val panelTop = view.scroll.height - view.scroll.paddingBottom - (covered * view.resources.displayMetrics.density).roundToInt()
+            assertTrue("the text moved", view.scroll.scrollY > before)
+            assertTrue("the spot is above the panel", lineBottom <= panelTop)
+            assertTrue("and only just: no further than it needed", lineBottom > panelTop - (24 * view.resources.displayMetrics.density))
+        }
+    }
+
+    /** A word drawn as a link has a line of its own that stops short of each end, so two linked words side by side read apart (0.3.1). */
+    @Test
+    fun aLinkUnderlineStopsShortOfEachEndOfItsWord() {
+        val host = showPsalm { theme = ScriptureViewerTheme(lexicalLinks = true) }
+        val view = viewer()
+        onMain {
+            val text = view.textView
+            val layout = text.layout
+            val lines = text.linkUnderlines(0, min(8, layout.lineCount - 1)).map { it.first }
+            assertTrue("the psalm's tagged words are underlined", lines.size >= 4)
+            // side by side on one line: a gap wider than the space between the words
+            val space = layout.paint.measureText(" ")
+            val gaps = lines.sortedWith(compareBy({ it.top }, { it.left })).zipWithNext()
+                .filter { (a, b) -> a.top == b.top }.map { (a, b) -> b.left - a.right }
+            assertTrue("two linked words on a line", gaps.isNotEmpty())
+            assertTrue("each gap is wider than a space: $gaps, a space $space", gaps.all { it > space })
+            // and below the baseline of its line
+            val first = lines.minByOrNull { it.top }!!
+            val line = layout.getLineForVertical((first.top - text.totalPaddingTop).roundToInt())
+            assertTrue(first.top > text.totalPaddingTop + layout.getLineBaseline(line))
+        }
+        // without lexicalLinks there are none
+        onMain { host.theme = ScriptureViewerTheme() }
+        onMain { assertTrue(view.textView.linkUnderlines(0, 8).isEmpty()) }
+    }
+
     @Test
     fun scrollsToAnExactVerseAndKnowsTheVerseAtTheTop() {
         val host = showPsalm()
@@ -453,7 +514,8 @@ class ScriptureViewerTests {
             val word = target(psalm.text.indexOf("Blessed") + 3)!!
             assertEquals(TapKind.word, word.kind)
             assertEquals(1, word.context.verse)
-            assertTrue(word.key.contains("H0835"))
+            // a leading zero is not part of the number (0.3.0's typed Strong's numbers): <H0835> is H835
+            assertTrue(word.key, word.key.contains("H835"))
 
             // A word the translators added carries nothing.
             val added = psalm.text.indexOf(" are ") + 2

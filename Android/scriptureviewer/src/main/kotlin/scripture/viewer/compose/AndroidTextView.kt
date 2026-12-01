@@ -12,11 +12,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.text.Layout
 import android.text.Selection
 import android.text.Spannable
+import android.text.Spanned
 import android.text.TextDirectionHeuristic
 import android.text.TextDirectionHeuristics
 import android.util.TypedValue
@@ -397,6 +400,29 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     fun scrollToOffset(offset: Double, animated: Boolean) = whenLaidOut {
         scrollTo(y = (offset * density).roundToInt(), animated = animated)
         // The verse follows the position here: an offset says nothing about which verse was meant.
+        currentVerse = verseAtTop()
+        reportScroll()
+    }
+
+    /**
+     * Keeps the character at a UTF-16 offset in view above `coveredBelow` dp at the foot of the visible area, which the host is about to
+     * cover (0.3.1): scrolls only as far as that needs, with a little room, and not at all when the character's line already shows.
+     */
+    fun reveal(textOffset: Int, coveredBelow: Double, animated: Boolean) = whenLaidOut {
+        val layout = textView.layout ?: return@whenLaidOut
+        val line = layout.getLineForOffset(textOffset.coerceIn(0, layout.text.length))
+        val lineTop = textView.totalPaddingTop + layout.getLineTop(line)
+        val lineBottom = textView.totalPaddingTop + layout.getLineBottom(line)
+        val room = (8 * density).roundToInt()
+        val covered = (coveredBelow.coerceAtLeast(0.0) * density).roundToInt()
+        val top = scroll.scrollY + scroll.paddingTop
+        val bottom = scroll.scrollY + scroll.height - scroll.paddingBottom - covered
+        val y = when {
+            lineBottom + room > bottom -> scroll.scrollY + (lineBottom + room - bottom)
+            lineTop < top -> scroll.scrollY - (top - lineTop + room)
+            else -> return@whenLaidOut
+        }
+        scrollTo(y = y, animated = animated)
         currentVerse = verseAtTop()
         reportScroll()
     }
@@ -1011,6 +1037,64 @@ internal class ReaderTextView(context: Context) : TextView(context) {
 
     @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
     override fun getTextDirectionHeuristic(): TextDirectionHeuristic = paragraphDirection ?: super.getTextDirectionHeuristic()
+
+    private val underlinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** The text, then the underlines of the words shown as links (`LinkUnderlineSpan`) on the lines being drawn. */
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val layout = layout ?: return
+        val clip = Rect()
+        if (!canvas.getClipBounds(clip)) return
+        val first = layout.getLineForVertical(max(clip.top - totalPaddingTop, 0))
+        val last = layout.getLineForVertical(max(clip.bottom - totalPaddingTop, 0))
+        for ((rect, colour) in linkUnderlines(first, last)) {
+            underlinePaint.color = colour
+            canvas.drawRect(rect, underlinePaint)
+        }
+    }
+
+    /**
+     * The underlines of the words shown as links on lines `first` to `last`, in the view's coordinates, with their colours: for each part
+     * of a linked word (or words) on a line, from its first character's edge to its last's, inset at both ends (0.3.1).
+     */
+    internal fun linkUnderlines(first: Int, last: Int): List<Pair<RectF, Int>> {
+        val layout = layout ?: return emptyList()
+        val text = text as? Spanned ?: return emptyList()
+        if (layout.lineCount == 0 || last < first) return emptyList()
+        val spans = text.getSpans(layout.getLineStart(first), layout.getLineEnd(last), LinkUnderlineSpan::class.java)
+        if (spans.isEmpty()) return emptyList()
+        val density = resources.displayMetrics.density
+        val result = ArrayList<Pair<RectF, Int>>()
+        for (span in spans) {
+            val spanStart = text.getSpanStart(span)
+            val spanEnd = text.getSpanEnd(span)
+            for (line in max(layout.getLineForOffset(spanStart), first)..min(layout.getLineForOffset(spanEnd), last)) {
+                // the part of the word on this line, without the space a line break leaves at its end
+                var start = max(spanStart, layout.getLineStart(line))
+                var end = min(spanEnd, layout.getLineEnd(line))
+                while (end > start && Character.isWhitespace(text[end - 1])) end--
+                while (start < end && Character.isWhitespace(text[start])) start++
+                if (end <= start) continue
+                val a = layout.getPrimaryHorizontal(start)
+                val b = if (end < layout.getLineEnd(line) || end == text.length) layout.getPrimaryHorizontal(end)
+                        else layout.getPrimaryHorizontal(end - 1) + layout.paint.measureText(text, end - 1, end)
+                val left = min(a, b)
+                val right = max(a, b)
+                val size = textSize
+                val inset = LinkUnderline.inset(right - left, size)
+                if (right - left - 2 * inset <= 0f) continue
+                // the line fades with its word (the text dimmed round a verse in focus)
+                val dim = text.getSpans(start, start + 1, DimSpan::class.java).isNotEmpty()
+                val colour = if (dim) (span.colour and 0x00FFFFFF) or (((span.colour ushr 24) * ScriptureTextTheme.dimmedAlpha).roundToInt() shl 24)
+                    else span.colour
+                val thickness = LinkUnderline.thickness(size, density)
+                val y = totalPaddingTop + layout.getLineBaseline(line) + LinkUnderline.offset(size, density)
+                result.add(RectF(totalPaddingLeft + left + inset, y - thickness / 2, totalPaddingLeft + right - inset, y + thickness / 2) to colour)
+            }
+        }
+        return result
+    }
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)

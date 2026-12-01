@@ -25,6 +25,8 @@ package struct ScriptureTextStyler {
 	package static let scriptureMorph = NSAttributedString.Key("scriptureMorph")
 	package static let scriptureFootnoteID = NSAttributedString.Key("scriptureFootnoteID")
 	package static let scriptureLink = NSAttributedString.Key("scriptureLink")
+	/// A word drawn as a link: the colour of its underline, which `LinkUnderlineFragment` draws short of each end (0.3.1).
+	package static let linkUnderline = NSAttributedString.Key("scriptureLinkUnderline")
 
 	package func attributedString(for scripture: ScriptureText, theme: ScriptureTextTheme) -> NSAttributedString {
 		let result = NSMutableAttributedString(string: scripture.text, attributes: [
@@ -99,12 +101,12 @@ package struct ScriptureTextStyler {
 				result.addAttribute(Self.scriptureFootnoteID, value: id, range: range)
 
 			case .word(let data):
-				// A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269).
+				// A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269). The underline is
+				// the viewer's own, stopping short of each end of the word, so words side by side read apart (0.3.1).
 				if let lemma = data.lemmaText { result.addAttribute(Self.scriptureStrongs, value: lemma, range: range) }
 				if let morph = data.morphText { result.addAttribute(Self.scriptureMorph, value: morph, range: range) }
 				if theme.lexicalLinks && (!data.strongs.isEmpty || !data.morphology.isEmpty) {
-					result.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
-					result.addAttribute(.underlineColor, value: theme.markerColor, range: range)
+					result.addAttribute(Self.linkUnderline, value: theme.markerColor, range: range)
 				}
 
 			case .divineName:

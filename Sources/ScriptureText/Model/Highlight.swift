@@ -65,7 +65,7 @@ extension ScriptureText {
     /// its number (the number is a superscript the highlight would have to be drawn behind);
     /// a verse the text does not hold, and a range outside the text, are ignored.
     public func resolve(_ highlights: [Highlight]) -> [ResolvedHighlight] {
-        let count = text.utf16.count
+        let count = CodePoints.utf16Length(text)
         let spans = self.spans
         var result: [ResolvedHighlight] = []
         for highlight in highlights {

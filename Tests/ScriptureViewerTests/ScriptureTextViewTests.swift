@@ -67,6 +67,50 @@ final class ScriptureTextViewTests: XCTestCase {
 		               "the verse should sit just below the 50pt bar")
 	}
 
+	/// A tap that opens a pane over the foot of the view (0.3.1): a word that will still show does not move the text; one the pane will
+	/// cover is brought up just above it, not to the top.
+	func testRevealScrollsOnlyWhenThePaneWouldCoverTheSpot() throws {
+		let view = makeView()
+		view.scrollToVerse(5, animated: false)
+		let before = view.scrollView.contentOffset.y
+		// a character in the top part of the screen: nothing moves
+		let near = try XCTUnwrap(view.rectOfVerse(6))
+		XCTAssertLessThan(near.maxY - before, 480 - 200, "verse 6 is above where the pane will come")
+		view.reveal(textOffset: makeLongChapter().verses[5].start + 3, coveredBelow: 200, animated: false)
+		XCTAssertEqual(view.scrollView.contentOffset.y, before, accuracy: 0.5, "a spot that stays in view does not scroll")
+
+		// a character the pane would cover: it ends just above the pane, and the text moves no further than that
+		let chapter = makeLongChapter()
+		var low = 0
+		for verse in chapter.verses {
+			let rect = try XCTUnwrap(view.rectOfVerse(verse.verse))
+			if rect.minY - before > 480 - 200 + 10, rect.maxY - before < 480 - 10 { low = verse.start + 2; break }
+		}
+		XCTAssertGreaterThan(low, 0, "a verse starts under where the pane will be")
+		let target = try XCTUnwrap(view.rectOfCharacter(atUTF16Offset: low))
+		view.reveal(textOffset: low, coveredBelow: 200, animated: false)
+		let after = view.scrollView.contentOffset.y
+		XCTAssertGreaterThan(after, before)
+		XCTAssertLessThanOrEqual(target.maxY - after, 480 - 200, "the spot is above the pane")
+		XCTAssertGreaterThan(target.maxY - after, 480 - 200 - 20, "and only just: the text moved no more than it needed")
+	}
+
+	/// A pane opening below the text makes the view shorter, not narrower: the lines stay where they are (0.3.1), so a `reveal` sent
+	/// just before is not undone by a re-anchor to the verse at the top.
+	func testAShorterViewKeepsItsLinesWhereTheyAre() throws {
+		let view = makeView()
+		let rect = try XCTUnwrap(view.rectOfVerse(12))
+		view.scrollView.contentOffset = CGPoint(x: 0, y: rect.minY + 13)   // part way into verse 12
+		view.layoutIfNeeded()
+		let before = view.scrollView.contentOffset.y
+		view.frame = CGRect(x: 0, y: 0, width: 320, height: 280)
+		view.layoutIfNeeded()
+		XCTAssertEqual(view.scrollView.contentOffset.y, before, accuracy: 0.5, "the text does not move")
+		view.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
+		view.layoutIfNeeded()
+		XCTAssertEqual(view.scrollView.contentOffset.y, before, accuracy: 0.5, "nor when the pane closes")
+	}
+
 	func testVerseAtTopTracksProgrammaticScrolls() throws {
 		let view = makeView()
 		let rect20 = try XCTUnwrap(view.rectOfVerse(20))
