@@ -29,9 +29,14 @@ struct OSISBuilder: MarkupEventSink {
 
     /// Between `<div subType="x-preverse" sID/>` and its `eID`: a heading SWORD files under
     /// "pre-verse" and prints before the verse number. When it holds text outside a `<title>`
-    /// (the BSB's acrostic letters), that text becomes a heading of its own, opened lazily.
+    /// (the BSB's acrostic letters), that text becomes a heading of its own, opened lazily;
+    /// but not text in a list item or a tagged word begun inside the region, which is the
+    /// verse's own: the BSB closes the region in the middle of a verse in 66 places (Num 1:33,
+    /// "From the sons of Ephraim, …" in a list), and SWORD shows those words only as a heading.
     private var preverseOpen = false
     private var preverseHeadingOpen = false
+    /// The element stack's depth when the pre-verse region began.
+    private var preverseDepth = 0
 
     private var noteOrdinal = 0
 
@@ -281,9 +286,20 @@ struct OSISBuilder: MarkupEventSink {
     /// before the verse number, and only when headings are on.
     private mutating func openPreverseHeadingIfNeeded(for raw: String) {
         guard preverseOpen, !preverseHeadingOpen, !out.inNote, !stack.contains(where: { $0.name == "title" }),
+              !Self.holdsVerseText(stack, from: preverseDepth),
               ScriptureTextBuilder.hasContent(raw) else { return }
         startTitle("x-preverse", role: .s1)
         preverseHeadingOpen = true
+    }
+
+    /// A list item or a tagged word opened at or above `depth`: Bible text, not a heading.
+    private static func holdsVerseText(_ stack: [Frame], from depth: Int) -> Bool {
+        var index = max(0, depth)
+        while index < stack.count {
+            if stack[index].name == "item" || stack[index].name == "w" { return true }
+            index += 1
+        }
+        return false
     }
 
     private mutating func closePreverseHeading() {
@@ -373,6 +389,7 @@ struct OSISBuilder: MarkupEventSink {
         if selfClosing, a["subType"] == "x-preverse" || a["subtype"] == "x-preverse" {
             if a["sID"] != nil {
                 preverseOpen = true
+                preverseDepth = stack.count
             } else if a["eID"] != nil {
                 closePreverseHeading()
                 preverseOpen = false

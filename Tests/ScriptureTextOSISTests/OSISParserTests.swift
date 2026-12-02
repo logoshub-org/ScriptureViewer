@@ -155,6 +155,18 @@ struct OSISElementMappingTests {
         #expect(parse([(8, "keep"), (9, entry)], options: off).text == "8keep\n9How can a young man")
     }
 
+    @Test func verseTextInAListItemInAPreverseRegionIsTheVersesOwn() {
+        // BSB Numbers 1:33: the region holds the verse's first words, in a list item, and closes in the middle of the verse.
+        // SWORD shows those words as a heading (gone with headings off); they are the verse's.
+        let entry = #"<div type="x-milestone" subType="x-preverse" sID="pv"/><list> <item type="x-indent-2"><w lemma="strong:H1121">From the sons</w> of Ephraim, <div type="x-milestone" subType="x-preverse" eID="pv"/>numbered 40,500. </item> </list>"#
+        let on = parse([(32, "keep"), (33, entry)])
+        #expect(on.texts(of: .block(.s1)).isEmpty)
+        #expect(on.verseText(33) == "33From the sons of Ephraim, numbered 40,500.")
+        #expect(on.words.filter { $0.verse == 33 }.count == 7)
+        var off = TestOptions(); off.headings = false
+        #expect(parse([(32, "keep"), (33, entry)], options: off).text == on.text)
+    }
+
     @Test func aSectionTitleAndAnAcrosticLetterInOnePreverseRegion() {
         // BSB Psalm 119:1: a section title, then the letter as a paragraph.
         let entry = #"<div type="x-milestone" subType="x-preverse" sID="pv"/><div sID="s" type="section"/><title canonical="false" type="sub">Your Word Is a Lamp </title> <div sID="p" type="x-p"/>ALEPH <div eID="p" type="x-p"/> <lg sID="g"/><l level="1" sID="l"/> <div type="x-milestone" subType="x-preverse" eID="pv"/>Blessed are those"#
