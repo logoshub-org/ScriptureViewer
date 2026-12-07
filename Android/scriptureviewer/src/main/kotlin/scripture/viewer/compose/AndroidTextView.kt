@@ -75,6 +75,8 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
      *  when it would have shown, with the selection's start and length in UTF-16 units. */
     var hostSelectionMenu = false
     var onSelectionMenu: ((Int, Int) -> Unit)? = null
+    /** The host's menu is to go: a dragged handle is moving the selection (0.3.3); [onSelectionMenu] comes again as it is let go. */
+    var onSelectionMenuHide: (() -> Unit)? = null
     /** The scroll rule's wish for the host's bars (true: hide). When set, the view follows the rule; the host decides. */
     var onChromeRequest: ((Boolean) -> Unit)? = null
     /** No longer asked (0.2.10: a tap leaves the bars); kept so hosts that set it still build. */
@@ -851,8 +853,14 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     // MARK: Selection and copy
 
     private var selectedLength = 0
+    /** The selection changed in this turn of the main thread: a menu refresh now is a handle being dragged, not let go. */
+    private var selectionJustChanged = false
 
     private fun selectionChanged(start: Int, length: Int) {
+        if (!selectionJustChanged) {
+            selectionJustChanged = true
+            post { selectionJustChanged = false }
+        }
         // A long press beside the end of a line selects its line break and nothing else: that is no selection to the reader.
         // (Only as a selection begins: while a handle is dragged, the selection may pass through a space.)
         val text = textView.text
@@ -932,10 +940,16 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
             return true
         }
 
-        // the system adds its smart-selection items later (Define, Translate) and asks again: they go too when the host has the menu
+        // the system adds its smart-selection items later (Define, Translate) and asks again: they go too when the host has the menu.
+        // It asks again as a selection handle moves the selection (in the same turn as the change) and once the handle is let go (on
+        // its own, when the text classifier is done): the host is told again then, so its menu, put away while the selection changed,
+        // comes back for the selection as it now is, not while the handle is dragged (0.3.3).
         override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
             if (!hostSelectionMenu) return false
             menu.clear()
+            val (start, length) = selectedRange
+            if (length > 0 && selectionJustChanged) onSelectionMenuHide?.invoke()
+            if (length > 0 && !selectionJustChanged) onSelectionMenu?.invoke(start, length)
             return true
         }
 

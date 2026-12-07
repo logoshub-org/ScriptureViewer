@@ -92,6 +92,7 @@ public struct ScriptureViewer: UIViewRepresentable {
                 guard let self, let selection = self.view?.selection(for: range) else { return }
                 self.events.onSelectionMenu?(selection)
             }
+            view.onSelectionMenuHide = { [weak self] in self?.events.onSelectionMenuHide?() }
             view.copyReference = { [weak self] first, last in
                 guard let self, first <= last else { return nil }
                 return self.events.referenceLine?(first...last)

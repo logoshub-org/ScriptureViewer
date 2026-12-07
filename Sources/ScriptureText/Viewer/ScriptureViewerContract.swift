@@ -199,6 +199,10 @@ public struct ScriptureViewerEvents: Sendable {
     /// asks the host to show its own: the selection it is for. The controller's `frameOfSelection()` says where it is (on Android, the Compose
     /// package's extension, 0.2.11).
     public var onSelectionMenu: (@MainActor @Sendable (_ selection: ScriptureSelection) -> Void)?
+    /// With `hostSelectionMenu`: the platform would put its selection menu away now, while the reader changes the selection: on iOS as a
+    /// touch on the text begins with something selected (a handle taken up, a scroll), on Android as a dragged handle moves the selection.
+    /// The host's menu goes until the next `onSelectionMenu`, which comes as the reader lets go (0.3.3).
+    public var onSelectionMenuHide: (@MainActor @Sendable () -> Void)?
 
     /// Asked, not told: whether the bars may be sent away by a tap on the text (the host has bars, none is hidden for another reason such as full
     /// screen or an open pane). Without an answer the viewer never hides the bars by a tap; it still follows the scroll rule. The iOS viewer

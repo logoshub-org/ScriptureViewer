@@ -213,6 +213,53 @@ final class ScriptureViewerViewTests: XCTestCase {
 		XCTAssertEqual(asked.count, 1, "and the host is not asked")
 	}
 
+	/// A touch on the text with something selected (a handle taken up, a scroll) puts the host's menu away; iOS asks for its menu again as
+	/// a handle is let go, but not after a scroll, so the end of the scroll offers it (0.3.3).
+	func testATouchPutsTheHostsSelectionMenuAwayAndTheEndOfAScrollOffersItAgain() throws {
+		var asked: [ScriptureSelection] = []
+		var hidden = 0
+		var events = ScriptureViewerEvents()
+		events.onSelectionMenu = { asked.append($0) }
+		events.onSelectionMenuHide = { hidden += 1 }
+		let text = chapter()
+		let (host, _) = show(ScriptureViewer(text: text, configuration: ScriptureViewerConfiguration(hostSelectionMenu: true), events: events))
+		let view = try XCTUnwrap(textView(in: host.view))
+		let inner = try XCTUnwrap(view.scrollView as? UITextView)
+		// the double-tap guard: the reader's recogniser that sees every touch on the text
+		let guardGesture = try XCTUnwrap(inner.gestureRecognizers?.first { gesture in
+			gesture.delegate === view && (gesture as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+		})
+
+		_ = view.gestureRecognizer(guardGesture, shouldReceive: UITouch())
+		XCTAssertEqual(hidden, 0, "nothing selected: nothing to put away")
+		inner.selectedRange = NSRange(location: 0, length: text.verses[1].start + 10)
+		_ = view.textView(inner, editMenuForTextIn: inner.selectedRange, suggestedActions: [])
+		XCTAssertEqual(asked.count, 1)
+		view.scrollViewDidEndDecelerating(inner)
+		XCTAssertEqual(asked.count, 1, "a scroll the menu was not put away for offers nothing")
+
+		_ = view.gestureRecognizer(guardGesture, shouldReceive: UITouch())
+		XCTAssertEqual(hidden, 1, "a touch with text selected puts the menu away")
+		view.scrollViewDidEndDecelerating(inner)
+		XCTAssertEqual(asked.count, 2, "and the end of the scroll offers it again")
+		XCTAssertEqual(asked.last?.verses, 1...2)
+		view.scrollViewDidEndDragging(inner, willDecelerate: false)
+		XCTAssertEqual(asked.count, 2, "once")
+
+		// a handle let go: iOS asks, and the end of a scroll after it does not ask again
+		_ = view.gestureRecognizer(guardGesture, shouldReceive: UITouch())
+		_ = view.textView(inner, editMenuForTextIn: inner.selectedRange, suggestedActions: [])
+		XCTAssertEqual(asked.count, 3)
+		view.scrollViewDidEndDragging(inner, willDecelerate: false)
+		XCTAssertEqual(asked.count, 3)
+
+		// the selection gone by the end of the scroll: nothing is offered
+		_ = view.gestureRecognizer(guardGesture, shouldReceive: UITouch())
+		view.clearSelection()
+		view.scrollViewDidEndDecelerating(inner)
+		XCTAssertEqual(asked.count, 3)
+	}
+
 	func testTheControllerScrollsTheTextAndHearsWhereItIs() throws {
 		let controller = ScriptureViewerController()
 		var offsets: [(Double, Int)] = []

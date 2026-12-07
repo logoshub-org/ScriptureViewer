@@ -92,6 +92,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
         }
         view.onMenuItem = { id, start, length -> view.selection(start, length)?.let { selection -> events.onMenuItem?.invoke(id, selection) } }
         view.onSelectionMenu = { start, length -> view.selection(start, length)?.let { selection -> events.onSelectionMenu?.invoke(selection) } }
+        view.onSelectionMenuHide = { events.onSelectionMenuHide?.invoke() }
         view.copyReference = { first, last -> if (first <= last) events.referenceLine?.invoke(first..last) else null }
         view.onScrolled = { offset ->
             controller?.let { it.update(scrollOffset = offset, verse = view.currentVerse, atEnd = it.isAtEnd) }

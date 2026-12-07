@@ -1,9 +1,8 @@
 # ScriptureViewer
 
-A native scripture reader view for SwiftUI apps on iOS, and on Android through [Skip](https://skip.dev).
+A native scripture reader view for SwiftUI apps on iOS, and Compose UI on Android (tanspiled by [Skip](https://skip.dev).
 
-Give it a chapter of scripture and it shows it as styled, scrollable, selectable text, then tells your app what the reader taps,
-selects and scrolls to. Your app keeps control of everything else: screens, navigation, bookmarks, lookups and settings.
+Give it a chapter of scripture and it shows it as styled, scrollable, selectable text, then tells your app what the reader taps, selects and scrolls to. Your app keeps control of everything else: screens, navigation, bookmarks, lookups and settings.
 
 ## Where the scripture comes from
 
@@ -51,8 +50,7 @@ ScriptureViewer(text: chapter, theme: theme, highlights: marks,
 - [Instructions.md](Instructions.md) covers every library, loading SWORD-style and USFM text, the viewer's inputs and events, the Skip
   build and Android, and the tests.
 - [ScriptureViewerContract.md](ScriptureViewerContract.md) specifies the viewer's inputs and events one by one.
-- [ScriptureTextModel.md](ScriptureTextModel.md) explains the text model: its shape, the rules it keeps (UTF-16 offsets, spans in
-  start order), how a tap finds what is under it, and what could change.
+- [ScriptureTextModel.md](ScriptureTextModel.md) explains the text model: its shape, the rules it keeps (UTF-16 offsets, spans in start order), how a tap finds what is under it, and what could change.
 
 ## Licence
 

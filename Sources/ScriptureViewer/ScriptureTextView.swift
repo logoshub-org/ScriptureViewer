@@ -126,6 +126,11 @@ public final class ScriptureTextView: UIView {
 	/// The host shows its own selection menu (`ScriptureViewerConfiguration.hostSelectionMenu`): told when the system's would be shown.
 	package var hostsSelectionMenu = false
 	package var onSelectionMenu: ((NSRange) -> Void)?
+	/// The host's selection menu is to go: a touch on the text began with something selected (a handle taken up, a scroll). iOS hides
+	/// its own menu then, and asks for it again (`editMenuForTextIn`) as the touch ends.
+	package var onSelectionMenuHide: (() -> Void)?
+	/// A touch put the host's menu away and iOS has not asked for its menu since.
+	private var hostMenuPutAway = false
 	package var onChromeRequest: ((Bool) -> Void)?
 	/// The selection menu's Share (see `ScriptureViewerEvents.onShare`); without it the system's share sheet.
 	package var onShare: ((String) -> Void)?
@@ -805,8 +810,13 @@ extension ScriptureTextView: UIGestureRecognizerDelegate {
 	                       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
 	/// Notes, as each touch starts, whether text was selected or the text was moving (a tap that stops a scroll, or
-	/// one that clears a selection, is not a plain tap).
+	/// one that clears a selection, is not a plain tap). A touch with text selected puts the host's selection menu away (the
+	/// double-tap guard sees every touch on the text, once).
 	public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+		if gestureRecognizer === doubleTapGuard, hostsSelectionMenu, textView.selectedRange.length > 0 {
+			hostMenuPutAway = true
+			onSelectionMenuHide?()
+		}
 		if readerGestures.contains(gestureRecognizer) {
 			touchBeganWithSelection = textView.selectedRange.length > 0
 			touchBeganWhileScrolling = textView.isDecelerating
@@ -826,6 +836,7 @@ extension ScriptureTextView: UITextViewDelegate {
 		guard copiedSelection() != nil else { return nil }
 		if hostsSelectionMenu {
 			// the host's menu in place of the system's: an empty menu is not shown
+			hostMenuPutAway = false
 			onSelectionMenu?(range)
 			return UIMenu(children: [])
 		}
@@ -951,6 +962,19 @@ extension ScriptureTextView: UITextViewDelegate {
 				scriptureDelegate?.switchToFullscreen()
 			}
 		}
+		if !decelerate { offerHostMenuAfterScroll() }
+	}
+
+	public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+		offerHostMenuAfterScroll()
+	}
+
+	/// A scroll begun with text selected put the host's menu away, and iOS does not ask for its menu when the scroll ends: the host is
+	/// told now, for the selection still there (0.3.3).
+	private func offerHostMenuAfterScroll() {
+		guard hostsSelectionMenu, hostMenuPutAway, textView.selectedRange.length > 0 else { return }
+		hostMenuPutAway = false
+		onSelectionMenu?(textView.selectedRange)
 	}
 }
 

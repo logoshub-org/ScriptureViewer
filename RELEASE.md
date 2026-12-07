@@ -1,7 +1,6 @@
 # Releasing ScriptureViewer
 
-A release is a git tag. Apps pin the package by it (Swift Package Manager in Xcode, and PocketSword's `Shared` package for Android), so
-there is no version number in any file to change.
+A release is a git tag. Apps pin the package by it (Swift Package Manager in Xcode, and by `Shared` package for Android), so there is no version number in any file to change.
 
 ## Version
 
