@@ -6,13 +6,11 @@ Give it a chapter of scripture and it shows it as styled, scrollable, selectable
 
 ## Where the scripture comes from
 
-You supply the text. ScriptureViewer parses the formats Bible modules use:
-
-- **SWORD-style modules** (CrossWire): OSIS, GBF, ThML, TEI and plain text. Your app hands over a chapter's raw entries from whatever
-  holds them (a Bible engine, files, a server), and the package picks the right parser.
-- **USFM 3 Bibles**: point it at a folder of book files, as published by eBible.org and Paratext.
-
-Versification is built in: Paratext's six standard systems, and a reader for `.vrs` files. A USFM Bible can be searched (`ScriptureTextSearch`): an index of its words and Strong's numbers, built once and kept beside its books.
+You supply the text, already parsed. From 0.4.0 ScriptureViewer parses no module markup: a library (PocketSword's is eBiblia, which
+reads SWORD modules and USFM Bibles) parses a chapter, presents it for the reader's options, and hands your app **encoded text**, a
+compact binary form of the text model. The app passes the bytes to `ScriptureText(encoded:)`. The layout is set out in
+[ScriptureTextModel.md](ScriptureTextModel.md#encoded-text-040). (Until 0.3.3 the package had its own parsers for OSIS, GBF, ThML, TEI,
+plain text and USFM; they moved into the library, so one parser serves the reader and the search.)
 
 ## What the viewer gives your app
 
@@ -28,18 +26,17 @@ Versification is built in: Paratext's six standard systems, and a reader for `.v
 In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and add the **ScriptureViewer** library.
 
 ```swift
-.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", from: "0.2.1")
+.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.4.0")
 ```
 
-Requires iOS 17. The parsers and text model are also available as separate libraries with no UI framework.
+Requires iOS 17. The text model is also available as a separate library (`ScriptureText`) with no UI framework.
 
 ## Quick look
 
 ```swift
 import ScriptureViewer
 
-let source = ScriptureModuleSource(reader: myReader)   // your RawChapterReading
-let chapter = source.chapter(module: "KJV", reference: "John 3", display: .init())
+let chapter = try ScriptureText(encoded: bytes)   // the bytes your library made of John 3
 
 ScriptureViewer(text: chapter, theme: theme, highlights: marks,
                 configuration: setup, controller: controller, events: events)
@@ -47,10 +44,10 @@ ScriptureViewer(text: chapter, theme: theme, highlights: marks,
 
 ## Learn more
 
-- [Instructions.md](Instructions.md) covers every library, loading SWORD-style and USFM text, the viewer's inputs and events, the Skip
+- [Instructions.md](Instructions.md) covers the libraries, getting encoded text into the viewer, the viewer's inputs and events, the Skip
   build and Android, and the tests.
 - [ScriptureViewerContract.md](ScriptureViewerContract.md) specifies the viewer's inputs and events one by one.
-- [ScriptureTextModel.md](ScriptureTextModel.md) explains the text model: its shape, the rules it keeps (UTF-16 offsets, spans in start order), how a tap finds what is under it, and what could change.
+- [ScriptureTextModel.md](ScriptureTextModel.md) explains the text model: its shape, the rules it keeps (UTF-16 offsets, spans in start order), how a tap finds what is under it, encoded text, and what could change.
 
 ## Licence
 

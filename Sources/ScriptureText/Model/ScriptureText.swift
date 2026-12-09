@@ -65,6 +65,21 @@ public struct ScriptureText: Equatable, Sendable {
         self.identity = identity
     }
 
+    /// A text from encoded text (version 1): the bytes a host's library makes of a chapter or entry it has parsed and presented
+    /// for the reader's options (`EncodedText.swift` has the layout). Throws `EncodedTextError` for bytes that are not encoded
+    /// text, of a later version, or cut short.
+    public init(encoded data: Data) throws {
+        let parts = try EncodedText.read(data)
+        self.text = parts.text
+        let ordered = ScriptureText.ordered(parts.spans)
+        self.orderedSpans = ordered
+        self.tapReach = ScriptureText.tapReach(of: ordered)
+        self.verses = ScriptureText.versesInStartOrder(parts.verses)
+        self.notes = parts.notes
+        self.words = ScriptureText.wordsInStartOrder(parts.words)
+        self.identity = parts.identity
+    }
+
     public struct Note: Equatable, Sendable, Codable {
         public var id: String
         /// The note's text, whitespace-collapsed.
@@ -201,7 +216,7 @@ public struct ScriptureText: Equatable, Sendable {
 extension ScriptureText {
 
     /// The spans in the model's order: by start, the longer first where two start together (an outer span before the ones inside
-    /// it), else as given. Spans already in that order (what the builder makes) come back as they are, after one pass to check.
+    /// it), else as given. Spans already in that order (what the host's library makes) come back as they are, after one pass to check.
     public static func ordered(_ spans: [Span]) -> [Span] {
         if isOrdered(spans) { return spans }
         return spans.enumerated().sorted { a, b in

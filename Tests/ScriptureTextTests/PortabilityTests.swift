@@ -48,26 +48,6 @@ struct PortabilityTests {
             #expect(!block.contains("\"ScriptureViewer\""), "a portable target depends on the viewer")
             checked += 1
         }
-        #expect(checked > 10)
-    }
-
-    /// The tokenizer and the format targets (OSIS, TEI, ThML, GBF, plain text, the module source) are plain Swift over bytes (D32): no SwiftSoup, no
-    /// FoundationXML, no XMLParser.
-    @Test func theSourceFormatTargetsUseNoXMLOrHTMLLibraries() throws {
-        var checked = 0
-        for target in ["ScriptureTextMarkup", "ScriptureTextBuilding", "ScriptureTextOSIS", "ScriptureTextTEI", "ScriptureTextThML", "ScriptureTextGBF", "ScriptureTextPlain", "ScriptureTextSource", "ScriptureTextUSFM", "ScriptureTextVersification"] {
-            let directory = URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("Sources/\(target)")
-            let files = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil))
-            for case let url as URL in files where url.pathExtension == "swift" {
-                let source = try String(contentsOf: url, encoding: .utf8)
-                for forbidden in ["import SwiftSoup", "import FoundationXML", "XMLParser"] {
-                    #expect(!source.contains(forbidden), "\(url.lastPathComponent) mentions \(forbidden)")
-                }
-                checked += 1
-            }
-        }
-        #expect(checked == 18)      // the tokenizer, the shared builder, the OSIS parser and builder, the TEI, ThML, GBF, plain-text and module-source files, the module source's warm-up, the five USFM files and the three versification files
+        #expect(checked == 3)   // ScriptureText, its tests, the package guard
     }
 }

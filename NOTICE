@@ -9,13 +9,8 @@ LICENSE OF THIS DISTRIBUTION
   below carry their own terms, and so do the test modules.
 
 THIRD-PARTY COMPONENTS
-  Paratext versification files   Sources/ScriptureTextVersification/StandardVersifications.swift
-  (org, eng, lxx, vul, rsc,      MIT (notice at the top of the file), Copyright SIL Global; from libpalaso
-  rso .vrs)                      SIL.Scripture/Resources at b4f7a6d, embedded unmodified as string literals.
-
-  usfm3 marker groups            Sources/ScriptureTextUSFM/USFMMarkers.swift
-                                 MIT, Copyright James Cuenod (github.com/jcuenod/usfm3, data/markers.toml):
-                                 the grouping of USFM markers is taken from it; no code is copied.
+  None since 0.4.0. Until 0.3.3 the package embedded SIL's Paratext versification files (MIT) and took
+  the grouping of USFM markers from usfm3 (MIT); both left with the parsers.
 
 DEPENDENCIES
   Skip (skip.dev) turns the library targets into Kotlin for Android when the package is built (setting
@@ -29,14 +24,13 @@ ANDROID
   also built into the ScriptureViewer target on Android (linked from Sources/ScriptureViewer/Skip/).
 
 TEST DATA (TestModules/)
-  Real module files, used only by the package's tests: the KJV, YLT, Weymouth, DTN and TFG (SWORD
+  Real module files, the source of the tests' encoded text: the KJV, YLT, Weymouth, DTN and TFG (SWORD
   modules), and the eBible.org USFM KJV (Genesis, Psalms and John). Each carries the licence stated in its
   .conf file or its copr.htm (public domain, except the KJV, whose conf states a general public licence for
   distribution); see TestModules/README.md. They are not part of any product, and no module whose licence
   is not clear belongs there.
 
-TEST DATA (Transpile/Tests/)
-  Excerpts of public-domain texts for the Kotlin parity tests: the KJV 2006 (eBible.org) Genesis 1-3 and
-  Psalm 119, the Berean Standard Bible with Strong's numbers John 1, and the World English Bible Matthew 5
-  and Tobit 1; Psalm 119 of the KJV as raw OSIS, and chapters of YLT, Weymouth, DTN and TFG, from the test
-  modules above. Not part of any product.
+TEST DATA (Transpile/Tests/, Tests/ScriptureViewerTests/Fixtures/)
+  Encoded text made from the test modules above (the KJV's Psalm 119, the Fourfold Gospel's Matthew 1,
+  the KJV 2006's John 3) and from our own invented text, and the digests the tests compare with. Not part
+  of any product.

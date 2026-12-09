@@ -17,10 +17,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // Psalm 119 of the KJV as raw OSIS: the same file the core's parity test reads.
+    // Psalm 119 of the KJV as encoded text: the files the core's parity tests read.
     sourceSets {
         named("androidTest") {
-            assets.directories.add("../../Transpile/Tests/ScriptureTextOSISTests/Resources")
+            assets.directories.add("../../Transpile/Tests/ScriptureTextTests/Resources")
             kotlin.directories.add("../shared/kotlin")
         }
     }
@@ -37,8 +37,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.core:core:1.18.0")
 
-    androidTestImplementation("org.logoshub.scripture:ScriptureTextOSIS")
-    androidTestImplementation("org.logoshub.scripture:ScriptureTextGBF")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.compose.foundation:foundation")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

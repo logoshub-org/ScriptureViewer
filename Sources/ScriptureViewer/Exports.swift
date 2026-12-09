@@ -7,8 +7,7 @@
 
 #if canImport(UIKit)
 
-// One import for the component: what the viewer shows and takes (a ScriptureText, its chapters) comes with it.
+// One import for the component: what the viewer shows and takes (a ScriptureText) comes with it.
 @_exported import ScriptureText
-@_exported import ScriptureTextSource
 
 #endif

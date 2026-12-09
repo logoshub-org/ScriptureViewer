@@ -22,14 +22,14 @@ ScriptureViewer module on Android (which needs Compose UI, not SkipUI). A Skip a
 | `scriptureviewer/` | The library. `AndroidScriptureViewer.kt` (the composable and the bridge to the contract), `AndroidTextView.kt` (the view: scrolling, verse geometry, taps, gestures, selection menu, copy, highlights, focus), `AndroidTextStyler.kt` (the model to a `Spannable`), `AndroidTextTheme.kt` (colours, typeface and sizes in pixels). The files are named apart from the Swift ones, because Skip writes each Swift file as a Kotlin file of the same name beside them. |
 | `scriptureviewer/src/androidTest/` | The tests, run on a device or an emulator. |
 | `demo/` | An app to try it by hand: Psalm 119 between two Compose bars that come and go as the viewer asks. |
-| `shared/` | Psalm 119 parsed on the device from its raw OSIS, for the demo and the tests. |
+| `shared/` | Psalm 119 read on the device from its encoded text (`ScriptureText(encoded)`), for the demo and the tests. |
 
 ## Build and test
 
 The Kotlin core must exist first, and again after any change to the Swift core:
 
 ```
-cd .. && swift build                                     # or: swift build --target ScriptureTextSource (all this project needs)
+cd .. && swift build                                     # or: swift build --target ScriptureText (all this project needs)
 ```
 
 Then, with `JAVA_HOME` (a JDK 21 or later, for example Android Studio's `jbr`; the Kotlin tests in `../Transpile` need 21) and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in
@@ -48,9 +48,9 @@ focus (a freshly booted emulator can show "System UI isn't responding" in front 
 Wait on any such dialog (on 2026-11-19 "Pixel Launcher isn't responding" covered the menu), and the copy test checks what Copy hands the clipboard through the
 view's `putOnClipboard` rather than reading the clipboard back, which Android allows only to the window with focus.
 
-The settings file takes the core in as an included build (Skip's generated Gradle project for `ScriptureTextSource`, which holds
-`ScriptureText`, the OSIS, GBF, ThML and plain-text parsers, the module source, `SkipModel`, `SkipFoundation` and `SkipLib`), under the
-names `org.logoshub.scripture:<module>`. The library needs only `ScriptureText`; the demo and the tests also use the OSIS and GBF parsers.
+The settings file takes the core in as an included build (Skip's generated Gradle project for `ScriptureText`, which holds the model
+with its reader of encoded text, `SkipModel`, `SkipFoundation` and `SkipLib`), under the name `org.logoshub.scripture:ScriptureText`.
+The demo and the tests read Psalm 119 as encoded text from the Kotlin parity tests' resources (`../Transpile/Tests/ScriptureTextTests/Resources`).
 The plugin versions are the ones Skip's generated projects use (Android Gradle plugin 9.2.0, Kotlin 2.3.0), so that one Gradle run builds both.
 
 ## How it differs from the iOS view
@@ -78,16 +78,11 @@ On the Android 17 emulator (arm64, 1080 by 2400) on an M-series Mac, which is no
 | Styling (model to `Spannable`) | 6 ms | 19 ms |
 | Measure and layout | 7 ms | 17 ms |
 
-Parsing that chapter from its raw OSIS in the transpiled core takes about 10–12 ms once warm (it was about 105 ms before the core was
-changed for Kotlin: the rules are in `../Transpile/README.md`); the first parse in a process takes 310–420 ms as installed and 127–160 ms
-when the app is compiled ahead of time. A GBF commentary chapter (TFG Matthew 1, 17 KB of entries with notes and reference marks) parses
-in about 6 ms warm, and in 5–9 ms the first time, since GBF goes through the OSIS parser, already warm by then. `demo` has a
-`ParseBenchmark` activity that measures these on a release build.
-
-**The first parse in a process** is the slow one: the code is loaded and compiled as it first runs. A host should call
-`ScriptureModuleSource.warmUp()` (and `USFMParser.warmUp()` if it reads USFM Bibles) at launch, off the main thread: it parses small
-built-in samples in each format. Measured on the emulator, as installed: the first Psalm 119 parse took 340–570 ms with no warm-up, and
-30–33 ms (the same as warm) after the default ten rounds, which took 340–470 ms themselves. `ParseBenchmark --ei warm 10` shows this.
+Reading that chapter from its encoded text in the transpiled core (`ScriptureText(encoded)`, 0.4.0) takes about 2–3 ms once warm, and
+25 ms the first time in a process; with Strong's and morphology markers about 2 ms warm; the Fourfold Gospel's Matthew 1 (a commentary
+with notes) about 0.3 ms (release build, 2026-12-08). `demo` has a `DecodeBenchmark` activity that measures these on a release build.
+Until 0.3.3 the core parsed the chapter from its raw OSIS: about 10–12 ms warm and 310–420 ms the first time in a process, which is why
+the host then had to warm the parsers at launch. The parsing is the host's library's now, in native code.
 
 Scrolling the chapter by hand for five seconds drew 351 frames with 1 janky (0.3%). A highlight change adds and removes spans and
 requests no layout (the `Layout` object stays the same one); painting 176 bookmarked verses and 251 search hits at once took 125 ms.

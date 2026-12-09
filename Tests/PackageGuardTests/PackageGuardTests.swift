@@ -27,23 +27,34 @@ final class PackageGuardTests: XCTestCase {
 	/// under `#if SKIP` and on macOS; 64 with `frameOfSelection`, for a host's own selection menu; 65 with `scrollViewDidEndDecelerating`, a
 	/// delegate method, so the end of a scroll offers the host's menu again, 0.3.3.)
 	func testTheViewersPublicSurfaceHasNotGrown() throws {
+		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources/ScriptureViewer"), 65)
+	}
+
+	/// The same for the whole package: the viewer, its SwiftUI wrapper and the model. 811 in 0.3.3, with the parsers, the module source,
+	/// the versifications and the search; 465 in 0.4.0, when they moved to the host's library and the package reads encoded text.
+	func testThePackagesPublicSurfaceHasNotGrown() throws {
+		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 465)
+	}
+
+	/// The lines that declare something `public`, comments aside.
+	private func publicDeclarations(in folder: String) throws -> Int {
 		var count = 0
-		for file in try swiftFiles(in: "Sources/ScriptureViewer") {
+		for file in try swiftFiles(in: folder) {
 			for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false) {
 				let trimmed = line.trimmingCharacters(in: .whitespaces)
 				guard !trimmed.hasPrefix("//") else { continue }
 				if trimmed.range(of: #"^(@[A-Za-z_]+(\([^)]*\))?\s+)*(nonisolated\(unsafe\)\s+)?public "#, options: .regularExpression) != nil { count += 1 }
 			}
 		}
-		XCTAssertLessThanOrEqual(count, 65)
+		return count
 	}
 
-	/// Every source file is MPL-2.0, except the data embedded under its own licence (MIT, which the MPL accepts), and uses no engine, no
+	/// Every source file is MPL-2.0 (0.3.3 also embedded SIL's versification files, MIT; they left with the parsers), and uses no engine, no
 	/// defaults and no notification: those belong to the host. The compiler already stops the package importing an app; this catches the
 	/// names that would sneak in through a string.
 	func testEverySourceIsMPLAndTouchesNoHostThings() throws {
 		let names = ["UserDefaults", "NotificationCenter", "SwordRawChapterReader", "SwordLibrary", "PSModuleController", "NSUserDefaults"]
-		let otherLicences = ["StandardVersifications.swift": "// SPDX-License-Identifier: MIT"]
+		let otherLicences: [String: String] = [:]
 		var checked = 0
 		for file in try swiftFiles(in: "Sources") {
 			let source = try String(contentsOf: file, encoding: .utf8)
@@ -54,6 +65,6 @@ final class PackageGuardTests: XCTestCase {
 			for name in names { XCTAssertFalse(code.contains(name), "\(file.lastPathComponent) uses \(name)") }
 			checked += 1
 		}
-		XCTAssertGreaterThan(checked, 15)
+		XCTAssertGreaterThan(checked, 15)   // 25 in 0.4.0
 	}
 }

@@ -25,18 +25,8 @@ let package = Package(
         .package(url: "https://github.com/skiptools/skip.git", from: "1.9.20"),
     ],
     targets: [
-        .testTarget(name: "ScriptureTextOSISTests", dependencies: [core("ScriptureText"), core("ScriptureTextOSIS"),
-                                                               .product(name: "SkipTest", package: "skip")],
-                    resources: [.process("Resources")], plugins: [skipstone]),
-        // The other parsers, the module source, the versifications and USFM.
-        .testTarget(name: "ScriptureTextSourceTests", dependencies: [core("ScriptureText"), core("ScriptureTextSource"), core("ScriptureTextOSIS"),
-                                                                 core("ScriptureTextGBF"), core("ScriptureTextThML"), core("ScriptureTextTEI"),
-                                                                 core("ScriptureTextPlain"), core("ScriptureTextVersification"),
-                                                                 core("ScriptureTextUSFM"), .product(name: "SkipTest", package: "skip")],
-                    resources: [.process("Resources")], plugins: [skipstone]),
-        // A USFM Bible's search index (plan D95).
-        .testTarget(name: "ScriptureTextSearchTests", dependencies: [core("ScriptureText"), core("ScriptureTextUSFM"), core("ScriptureTextSearch"),
-                                                                 .product(name: "SkipTest", package: "skip")],
+        // Encoded text read into the model (0.4.0), and what a viewer asks of the model.
+        .testTarget(name: "ScriptureTextTests", dependencies: [core("ScriptureText"), .product(name: "SkipTest", package: "skip")],
                     resources: [.process("Resources")], plugins: [skipstone]),
     ]
 )

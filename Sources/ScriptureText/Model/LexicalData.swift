@@ -7,9 +7,10 @@
 
 // A word's lexical data as values (PocketSword plan D229, D264; `ScriptureTextModel.md`, "Typed Strong's numbers and morphology"):
 // Strong's numbers, morphology codes with their scheme, and the lemma tokens no type covers. The sources write them as text
-// (`strong:H07225`, `robinson:N-NSF`, GBF's `<WTG5719>`, USFM's `x-morph="He,Ncmsa"`); the shared builder parses that text here, once,
-// and every reader of the model gets values. Each type also gives back a token in the form the sources write (`token`), which the
-// test digests use; a leading zero is not kept (`H07225` comes back as `strong:H7225`).
+// (`strong:H07225`, `robinson:N-NSF`, GBF's `<WTG5719>`, USFM's `x-morph="He,Ncmsa"`); the parser (the host's library since 0.4.0,
+// which hands them over typed, in encoded text) parses that text once, and every reader of the model gets values. Each type also
+// gives back a token in the form the sources write (`token`), which the test digests use; a leading zero is not kept (`H07225`
+// comes back as `strong:H7225`).
 
 import Foundation
 

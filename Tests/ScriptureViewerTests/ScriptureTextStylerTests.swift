@@ -9,7 +9,6 @@
 import UIKit
 import XCTest
 import ScriptureText
-import ScriptureTextOSIS
 @testable import ScriptureViewer
 
 /// Phase 3b exit: the attribute dump of the styled fixture matches its golden
@@ -174,8 +173,8 @@ extension ScriptureTextStylerTests {
 	/// Chapter and psalm titles from raw OSIS are styled by role: the legacy web view
 	/// shows both as bold paragraphs.
 	func testRawOSISTitlesAreBold() {
-		let osis = "<chapter osisID=\"Ps.23\" sID=\"c\"/><title type=\"chapter\">PSALM 23.</title><title type=\"psalm\" canonical=\"true\">A Psalm of David.</title>"
-		let model = OSISParser().parse([.init(verse: 0, osis: osis), .init(verse: 1, osis: "The LORD is my shepherd.")]).present(Presentation())
+		// <title type="chapter">PSALM 23.</title><title type="psalm" canonical="true">A Psalm of David.</title> before verse 1
+		let model = ChapterFixture.encoded("psalm23_titles")
 		let styled = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
 		for (needle, label) in [("PSALM 23.", "chapter title"), ("A Psalm of David.", "psalm title")] {
 			let at = (styled.string as NSString).range(of: needle).location
@@ -207,8 +206,8 @@ extension ScriptureTextStylerTests {
 	/// With `lexicalLinks`, a word that carries a Strong's number or a morphology code is marked for the viewer's own underline in the
 	/// marker colour, not the system's; a word without lexical data, and every word without `lexicalLinks`, is not (plan D269, 0.3.1).
 	func testLexicalLinksUnderlineTaggedWordsQuietly() {
-		let osis = "In the <w lemma=\"strong:H7225\">beginning</w> God <w morph=\"robinson:N-NSF\">created</w>."
-		let model = OSISParser().parse([.init(verse: 1, osis: osis)]).present(Presentation())
+		// In the <w lemma="strong:H7225">beginning</w> God <w morph="robinson:N-NSF">created</w>.
+		let model = ChapterFixture.encoded("lexical_words")
 		let linked = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme(lexicalLinks: true))
 		let plain = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
 		let text = linked.string as NSString
@@ -226,8 +225,8 @@ extension ScriptureTextStylerTests {
 	/// The underline stops short of each end of its word, so two linked words a space apart have two lines with a clear gap: a tenth
 	/// of the font size at each end, never more than a fifth of the word's width (0.3.1).
 	func testALinkUnderlineStopsShortOfEachEndOfItsWord() {
-		let osis = "In the <w lemma=\"strong:H7225\">beginning</w> <w lemma=\"strong:H430\">God</w>."
-		let model = OSISParser().parse([.init(verse: 1, osis: osis)]).present(Presentation())
+		// In the <w lemma="strong:H7225">beginning</w> <w lemma="strong:H430">God</w>.
+		let model = ChapterFixture.encoded("lexical_two_words")
 		let linked = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme(lexicalLinks: true))
 		let text = linked.string as NSString
 		let beginning = text.range(of: "beginning"), god = text.range(of: "God")

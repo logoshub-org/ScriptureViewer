@@ -6,7 +6,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // Plain-Swift helpers for what `CharacterSet` and `Character.isNumber` did, so that the portable core stays inside what Skip's
-// transpiler supports. Package-visible: the parsers use them too.
+// transpiler supports. Public: a host's Kotlin may use them too.
 
 public func isDigit(_ character: Character?) -> Bool {
     guard let character else { return false }

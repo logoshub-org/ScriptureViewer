@@ -7,7 +7,7 @@
 
 // A versification as plain data: its books in canonical order, each with the number of verses in each chapter (plan D79, D81),
 // and, for a Paratext system, where its verses are in the Original versification (plan D89). The app fills one from SWORD's
-// versification systems; `ScriptureTextVersification` reads Paratext's `.vrs` files into one.
+// versification systems, or from Paratext's (its library reads `.vrs` files; until 0.3.3 `ScriptureTextVersification` did).
 //
 // Mapping goes through the Original, as Paratext does: a verse goes to the Original by this system's mappings and comes back
 // into another system by that one's. A verse with no mapping keeps its number.

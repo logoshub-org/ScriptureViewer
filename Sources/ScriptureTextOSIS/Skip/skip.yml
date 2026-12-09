@@ -1,3 +1,0 @@
-# Skip configuration for ScriptureTextOSIS module: transpiled to Kotlin (Skip Lite, plan D158)
-skip:
-  mode: 'transpiled'

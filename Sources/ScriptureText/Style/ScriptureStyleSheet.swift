@@ -7,14 +7,14 @@
 
 // The middle layer of the three-layer rendering split (plan D41):
 //
-//   content transforms   what characters are in the text   parser Options
+//   content transforms   what characters are in the text   the host's library
 //   presentation rules   how each role looks, in neutral    THIS FILE
 //                        units (em, multiples, roles)
 //   platform realisation which font, colour and paragraph   UIKit / Compose
 //                        APIs implement the rules           adapters
 //
 // The test for where a setting belongs: if it changes characters or offsets it
-// is a parser option; if it changes only appearance it is a rule here. Rules
+// is the library's (it parses and presents); if it changes only appearance it is a rule here. Rules
 // are plain Codable data with no fonts, no colours and no platform types, so
 // iOS and Android read the same sheet, a host can override single roles, and
 // the *resolution* of a chapter against a sheet is ordinary portable code that

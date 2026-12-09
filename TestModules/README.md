@@ -1,9 +1,9 @@
 # Test modules
 
-Real module files, in the on-disk format SWORD uses, kept in this package so that `ScriptureText`'s parsers are tested
-on real data wherever the package is built: no SWORD engine, no download and no data outside the repository. They are
-read by `ScriptureTextTestSupport` (`ModuleFiles`, `TestModulesReader`), which needs only Foundation; the tests are in
-`Tests/ScriptureTextModulesTests`. This folder belongs to the package and moves with it.
+Real module files, in the on-disk format SWORD uses. Until 0.3.3 the package's own parsers were tested on them here. From
+0.4.0 the package parses nothing (the host's library does), and these are the source of the tests' encoded text: eBiblia's
+`encoded_fixtures` example reads the KJV, TFG and the USFM KJV from this folder and writes the fixtures
+(`Tests/ScriptureViewerTests/Fixtures`, `Transpile/Tests/ScriptureTextTests/Resources`). No test reads them directly.
 
 | Folder | Module | Driver and markup | Licence stated in its `.conf` | Notes |
 |---|---|---|---|---|
@@ -21,12 +21,9 @@ repository.
 
 ## Larger, restricted data
 
-Some tests run over more modules than can be committed: all the OSIS Bibles (about 10,000 chapters), the TEI and
-ThML dictionaries, the Strong's-tagged GBF Bible. They read a folder of exported entries that the developer builds
-locally from the modules and points to with an environment variable (`SCRIPTURE_CORPUS_DIR`, `SCRIPTURE_DICT_DIR`,
-`SCRIPTURE_THML_DIR`, `SCRIPTURE_GBF_DIR`; see the `enabled(if:)` tests). Without the variable those tests are skipped,
-so a fresh clone runs only the committed data in this folder. The exporter scripts live outside the repository, with
-the restricted modules.
+Until 0.3.3 some tests ran over more modules than can be committed (the corpus tests, `SCRIPTURE_CORPUS_DIR` and the
+like). They left with the parsers: the library checks every chapter and entry of a local corpus against 0.3.3 instead
+(eBiblia's `crates/ebtext/tools/parity_encoded.sh`).
 
-Each folder is a SWORD module root (`mods.d/<name>.conf` and `modules/…`), so a folder can also be given to
-`SwordManager` for a real-SWORD test.
+Each folder is a SWORD module root (`mods.d/<name>.conf` and `modules/…`), so a folder can also be given to a SWORD
+library for a real-SWORD test.

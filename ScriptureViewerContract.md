@@ -19,7 +19,7 @@ values and reports through these events.
 
 | Input | Type | What it is |
 |---|---|---|
-| text | `ScriptureText` | The chapter or entry, already parsed (the portable core does that). |
+| text | `ScriptureText` | The chapter or entry, already parsed and presented: by the host's library, read from its encoded text with `ScriptureText(encoded:)` (0.4.0). |
 | theme | `ScriptureViewerTheme` | night mode, font name and size (CSS points), wide layout, right to left, an optional style sheet, and the page by day (`ScriptureViewerPage`: white, sepia or grey, with each page's colours as `#RRGGBB`; night mode ignores it; from 0.2.8 on iOS, from 0.2.10 on Android); and `lexicalLinks`, words with a Strong's number or morphology code drawn as links, a quiet underline in the marker colour (0.3.0, both platforms), drawn by the viewer short of each end of the word so linked words side by side read apart (0.3.1). |
 | highlights | `ScriptureHighlights` | bookmark verses with their colours, search terms, a Strong's number. |
 | configuration | `ScriptureViewerConfiguration` | top and bottom inset, scrolls or sizes to its text, pull changes chapter, the selection menu's extra items, or `hostSelectionMenu`: the host shows its own menu for a selection in place of the platform's (iOS from 0.2.7, Android from 0.2.11), or `barShowsOnScrollUp` off: scrolling up no longer asks for the host's bars back, which the host brings back in its own way, and `barFollowsPushPastEnd` off: a push past the end of the text neither shows nor hides them (both 0.2.12), or `barTogglesOnPullAtTop`: a pull down at the top toggles them, as the push does (0.2.13). |

@@ -25,21 +25,16 @@ preferences, resolves no lookups and has no dependency on any Bible engine.
 
 | Product | What it is | Needs |
 |---|---|---|
-| `ScriptureViewer` | The viewer, with the text model and the module reader. A SwiftUI view over a TextKit 2 text view. | iOS 17 |
-| `ScriptureText` | The text model: text, styled spans, verse ranges, word anchors, paragraph roles, notes, passage identity. | Foundation |
-| `ScriptureTextSource` | Chapters from a module's raw entries: picks the parser by the module's markup. | Foundation |
-| `ScriptureTextOSIS` | The OSIS parser. | Foundation |
-| `ScriptureTextGBF` | The GBF parser (CrossWire's older markup), for Bibles and commentaries. | Foundation |
-| `ScriptureTextThML` | The ThML parser, for dictionaries, devotionals, commentaries and general books. | Foundation |
-| `ScriptureTextTEI` | The TEI parser, for dictionary entries. | Foundation |
-| `ScriptureTextPlain` | Text with no markup. | Foundation |
-| `ScriptureTextUSFM` | USFM 3 Bibles: a folder of book files as a `ScriptureBible`. | Foundation |
-| `ScriptureTextVersification` | Paratext's six standard versifications and a `.vrs` reader. | Foundation |
-| `ScriptureTextSearch` | A Bible's search index: words, phrases, prefixes and Strong's numbers, within a range; built from parsed chapters (`USFMSearch` does a USFM Bible's and keeps it in its folder). | Foundation |
-| `ScriptureTextMarkup` | The XML-shaped tokenizer under the OSIS, TEI and ThML parsers. | Foundation |
+| `ScriptureViewer` | The viewer, with the text model. A SwiftUI view over a TextKit 2 text view. | iOS 17 |
+| `ScriptureViewerSkipUI` | Android only: the viewer as a SwiftUI view for a Skip app (its body is the Compose viewer). | Skip |
+| `ScriptureText` | The text model: text, styled spans, verse ranges, word anchors, paragraph roles, notes, passage identity, and encoded text read into it. | Foundation |
 
-Everything but the viewer has no UI framework and builds on any platform Swift runs on. On macOS `ScriptureViewer` is a placeholder that
-shows nothing, so code shared with iOS and Android still builds on a Mac.
+`ScriptureText` has no UI framework and builds on any platform Swift runs on. On macOS `ScriptureViewer` is a placeholder that shows
+nothing, so code shared with iOS and Android still builds on a Mac.
+
+Until 0.3.3 the package also parsed module markup (`ScriptureTextOSIS`, `ScriptureTextGBF`, `ScriptureTextThML`, `ScriptureTextTEI`,
+`ScriptureTextPlain`, `ScriptureTextUSFM`, the module source `ScriptureTextSource`, the versifications and the search). From 0.4.0 that
+is the host's library's work, and the package reads what it makes: [Getting text into the viewer](#getting-text-into-the-viewer).
 
 ## Installing
 
@@ -51,62 +46,35 @@ In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", from: "0.2.1"),
+    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.4.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
         .product(name: "ScriptureViewer", package: "ScriptureViewer"),
-        // .product(name: "ScriptureTextUSFM", package: "ScriptureViewer"),   // for USFM Bibles
     ]),
 ]
 ```
 
 ## Getting text into the viewer
 
-The viewer shows a `ScriptureText`. There are two ways to get one.
-
-**From a module's raw entries (OSIS, GBF, ThML, TEI, plain text).** Your app implements `RawChapterReading` over whatever holds its
-modules (a Bible engine such as SWORD, files, a server). It hands over a chapter's unrendered entries and the facts about the module;
-`ScriptureModuleSource` picks the parser by the module's markup and applies the reader's display options:
+The viewer shows a `ScriptureText`. The package does not parse module markup (0.4.0): a library parses a chapter or entry, presents it
+for the reader's options (headings, notes, red letter, Strong's numbers and morphology, verse per line, accents and points), and gives
+it to the host as **encoded text**, bytes in the layout [ScriptureTextModel.md](ScriptureTextModel.md#encoded-text-040) sets out.
+The host passes the bytes on:
 
 ```swift
 import ScriptureViewer
 
-struct MyReader: RawChapterReading {
-    func facts(forModule name: String) -> ScriptureModuleFacts? { … }
-    func rawChapter(forModule name: String, reference: String) -> RawChapter? { … }
-    func plainChapter(forModule name: String, reference: String) -> RawChapter? { … }
-}
-
-let source = ScriptureModuleSource(reader: MyReader())
-let chapter = source.chapter(module: "KJV", reference: "John 3", display: .init())   // ScriptureText?
+let bytes: Data = …                                   // from the library: a chapter, a dictionary entry, a commentary's verse
+let chapter = try ScriptureText(encoded: bytes)       // throws EncodedTextError for bytes it cannot read
 ```
 
-**From a USFM Bible on disk.** Point `USFMBible` at a folder of USFM 3 book files; it reads the versification and parses a chapter on
-request:
+On Android (Kotlin, the transpiled model): `ScriptureText(encoded = Data(platformValue = bytes))`, with the `ByteArray` the library
+gave. PocketSword's library, eBiblia, makes encoded text from SWORD modules and USFM Bibles (`EbLibrary.text(forModule:book:chapter:options:)`
+and its kin). The package and the library do not depend on each other; a change of option is a new call to the library, and a new
+`ScriptureText`.
 
-```swift
-import ScriptureTextUSFM
-
-let bible = try USFMBible(folder: bibleFolderURL)
-let chapter = bible.chapter(book: "John", chapter: 3, display: .init())             // ScriptureText?
-```
-
-`ScriptureDisplayOptions` carries the reader's choices: headings, footnotes, cross-references, red letter, verse per line, Strong's
-numbers and morphology, Greek accents and Hebrew points.
-
-**Parsed once, presented per option (0.3.0).** The calls above parse and present in one go. A chapter can also be parsed once and
-presented for each set of the reader's choices: a change of option is then a pass over the text, not a parse.
-
-```swift
-let parsed = source.chapter(module: "KJV", reference: "John 3")                     // ParsedText?
-let presentation = source.presentation(module: "KJV", display: display)             // the choices, through the module's conf
-let chapter = parsed?.present(presentation!)                                        // ScriptureText, for the viewer
-```
-
-A `ParsedText` holds everything any choice can show (`full`) and which choice shows which part (`gates`); the parsers'
-`Options` hold only what the module decides (OSIS variants, verse numbers, quotation marks; a ThML or TEI module's name). Every
-parser's `parse` returns a `ParsedText`, and a `USFMBible`'s `chapter(book:chapter:)` too, with `presentation(for:)` beside it.
+`ScriptureDisplayOptions` stays as a value for the reader's choices, for a host to keep and to hand its library.
 
 ## Showing it
 
@@ -144,13 +112,15 @@ instrumented tests run on an Android emulator.
 
 ## Tests
 
-The tests run against real module files in [TestModules/](TestModules/README.md) (public-domain texts, and the KJV).
+The tests read encoded text made by eBiblia from the public-domain texts in [TestModules/](TestModules/README.md) (the KJV, the Fourfold
+Gospel, eBible.org's KJV 2006) and from our own invented chapter: `cargo run --release -p ebtext --example encoded_fixtures --
+<this repository>` in eBiblia writes them (`Tests/ScriptureViewerTests/Fixtures`, `Transpile/Tests/ScriptureTextTests/Resources`).
 
-- **Mac:** `swift test`, the quickest while working. The iOS viewer's tests are empty here (UIKit).
+- **Mac:** `swift test`, the quickest while working: the model, encoded text, the package's guards. The iOS viewer's tests are empty here (UIKit).
 - **iOS simulator:** `xcodebuild test -scheme ScriptureViewer-Package -destination 'platform=iOS Simulator,name=…' -skipPackagePluginValidation`.
   This also runs `ScriptureViewerTests`, the iOS viewer in a window: scrolling to a verse, the verse at the top, a resize, a theme
   change, the end, gestures, the selection menu, and the styler against its golden file (`Tests/ScriptureViewerTests/Fixtures`).
-- **Android:** the Kotlin parity tests in [Transpile/](Transpile/), and the viewer's instrumented tests on an emulator
+- **Android:** the Kotlin parity tests in [Transpile/](Transpile/) (encoded text read the same in Kotlin as in Swift), and the viewer's instrumented tests on an emulator
   (see [Android/README.md](Android/README.md)).
 
 CI runs the iOS, parity and Android emulator jobs.
@@ -163,5 +133,4 @@ viewer target is kept small on purpose: what a host needs is `public`, and a tes
 ## Licence
 
 The package is MPL-2.0 (see [LICENSE](LICENSE)): each source file states it. It contains no GPL code, so a GPL, proprietary or other
-application may use it, as the MPL allows. Embedded third-party data (SIL's Paratext versification files, the USFM marker grouping) and
-the test modules keep their own licences: see [NOTICE](NOTICE).
+application may use it, as the MPL allows. The test modules keep their own licences: see [NOTICE](NOTICE).

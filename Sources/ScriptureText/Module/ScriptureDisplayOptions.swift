@@ -8,8 +8,8 @@
 import Foundation
 
 /// The display options of a module as one value: the choices a reader makes about what to show (Strong's
-/// numbers, notes, headings, red letter and so on). Where a host keeps them is its own business; the
-/// parsers see them through `ScriptureModuleSource.parserOptions`.
+/// numbers, notes, headings, red letter and so on). Where a host keeps them is its own business, and so is
+/// handing them to the library that parses and presents its text (0.4.0).
 public struct ScriptureDisplayOptions: Equatable, Sendable {
     public var strongs = false
     public var morph = false

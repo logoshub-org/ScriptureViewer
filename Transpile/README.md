@@ -10,34 +10,21 @@ package at the repository root).
 `swift test` runs each test target twice: as Swift on macOS, and, through Skip's test harness, as Kotlin on a JVM Android runtime (needs
 Gradle, a JDK 21 or later (Robolectric needs it for Android SDK 36) and the Android SDK, as for any Skip project). Both must pass.
 
-- `ScriptureTextOSISTests`: Psalm 119 of the KJV parsed from its raw OSIS, compared as a digest (text length, verses, spans, words, every
-  offset, the text) with `expected_*.txt`; a test of what a viewer asks of the model beyond parsing (a verse found, painted and copied
-  alone, a search); copying characters outside the Basic Multilingual Plane.
-- `ScriptureTextSourceTests`: every other parser and the module source's choice among them. Four GBF chapters from the committed test
-  modules (YLT Genesis 1, Weymouth Matthew 5, and the commentaries DTN Genesis 1 and TFG Matthew 1, with notes and reference marks) are read
-  through `ScriptureModuleSource` as each source type and with two sets of display options, and sample entries go through the ThML, TEI and
-  plain-text parsers; the digests (notes included) are compared with `expected_parsers.txt`. Also the versifications: Paratext's six
-  systems read from their embedded files (every book, chapter, mapping and excluded verse, with the mappings applied both ways and across
-  systems), the book table, and the reader on a file with the cases the six lack; compared with `expected_versification.txt`. And USFM:
-  excerpts of five real books (KJV 2006 Genesis 1–3 and Psalm 119, BSB John 1 with Strong's numbers, WEB Matthew 5 and Tobit 1, all
-  public domain) with four sets of options, each parsed whole, read as one Bible from a folder (versification by fit, then declared in a
-  `Settings.xml`), and fragments with the markers the excerpts lack; compared with `expected_usfm.txt`. The digest code they share is
-  `ModelDigest.swift`. These tests found two Android bugs the Swift tests could not: a repeated entry was shown twice
-  (`ChapterEntries.shown`), and `ScriptureText`'s `contains(verse:)` held every verse up to its own.
+- `ScriptureTextTests` (0.4.0): encoded text read into the model. The fixtures in `Resources/` were made by the host's library
+  (eBiblia's `encoded_fixtures` example) from public-domain text and our own: the KJV's Psalm 119 three ways (with headings; with
+  Strong's and morphology markers; a verse a line with cross references), the Fourfold Gospel's Matthew 1 (a GBF commentary with notes),
+  John 3 from eBible.org's KJV 2006 in USFM with every option on, and an invented chapter with one of everything. Psalm 119, decoded, is
+  compared with the digests 0.3.3's own parser wrote (`expected_default.txt`, `expected_markers.txt`, `expected_lines.txt`, unchanged);
+  every fixture's model, every field of every span, verse, word and note, with `expected_decoded.txt`, which the Swift run wrote. Also
+  bytes that are not encoded text (a later version, cut short anywhere) throw, a verse is found, painted and copied alone, a tap finds
+  what a full read of the spans would, and the time a decode takes (printed: about 2 ms for Psalm 119 with every marker, in both).
 
-Three of the tests guard speed: OSIS (Psalm 119), GBF (TFG Matthew 1) and USFM (Psalm 119) each parse the same text eight times over
-and once, and fail if the longer run takes more than 16 times as long. Growth in proportion to the text gives about 8; the copying the
-Kotlin build once did, which grew with the square, gives up to 64 (put back on purpose, it failed the OSIS and USFM tests at 23 and 29). A
-ratio holds on any machine where a fixed time limit would not. (GBF's main text in that chapter is too short for the old bug to show; GBF
-writes through the same builder as OSIS.) The two warm-ups (`ScriptureModuleSource.warmUp`, `USFMParser.warmUp`) are also run as Kotlin.
+Until 0.3.3 the targets here were the parsers' (`ScriptureTextOSISTests`, `ScriptureTextSourceTests`, `ScriptureTextSearchTests`):
+they found two Android bugs the Swift tests could not (a repeated entry shown twice, and `ScriptureText`'s `contains(verse:)` holding
+every verse up to its own). The parsers are the library's now, checked against 0.3.3 there.
 
-(The app's own navigation model, `AppModel`, is tested the same way, in the app's repository.)
-
-To rewrite the expected files after a deliberate change of the core's output: `GENERATE_EXPECTED=1 swift test --filter testGenerate` (the
+To rewrite the expected file after a deliberate change of the fixtures: `GENERATE_EXPECTED=1 swift test --filter testGenerate` (the
 Swift run is the reference; the Kotlin run must then match it).
-
-A test target is built into the Gradle project of the module it is named after (`ScriptureTextOSISTests` into `ScriptureTextOSIS`), so a
-test target may only use modules below that one: tests that need the whole graph belong in `ScriptureTextSourceTests`.
 
 ## The viewer's check on Android
 
@@ -57,7 +44,8 @@ Every library target of the package at the root is transpiled, so all of its cod
 `Substring` or `String.Index`; no double optionals, no mutated tuples, no tuples in arrays (two arrays side by side, or a small struct);
 `Codable` under `#if !SKIP`; `public` (not `package`) where a type crosses modules. Where Swift infers a type through a closure or a generic
 (`.span(.link(target: $0))`, `list.append(.init(…))`), write the type out (`Frame.Kind.span(ScriptureText.Attribute.link(target: $0))`).
-Write the NUL character as `"\u{0000}"`: Skip writes `"\u{0}"` as `"\u0"`, which Kotlin rejects.
+Write the NUL character as `"\u{0000}"`: Skip writes `"\u{0}"` as `"\u0"`, which Kotlin rejects. Write a character outside the Basic
+Multilingual Plane itself, not as an escape: Skip writes `"\u{1D50A}"` as `"\u1D50A"`, which Kotlin reads as U+1D50 and an "A".
 
 **What it accepts but gets wrong.** These compile and run, and give a different answer in Kotlin; the parity tests are what find them:
 - Inside a function whose argument label is also a property's name (`contains(verse number:)`), write `self.verse` for the property: in
@@ -78,6 +66,6 @@ supplies it).
 about 10–12 ms warm on the emulator): do not grow a string with `+=` in a loop (a Kotlin string is copied each time: use `TextBuffer`); do
 not `append` to an array that is a stored property in a loop (each append copies the array: use a local array, or `GrowingList`); and do
 not keep a struct that is changed often as another type's stored property (each read of the property copies it: make it a class if it has
-one owner). `TextBuffer` and `GrowingList` are in `ScriptureText/Text/Growing.swift`. `Android/demo` has a `ParseBenchmark` to measure with.
+one owner). (`TextBuffer` and `GrowingList`, which the parsers used for this, left with them in 0.4.0.) `Android/demo` has a `DecodeBenchmark` to measure with.
 
 When the Kotlin run fails to compile, the log names the Kotlin line; the Swift line is in the same message.

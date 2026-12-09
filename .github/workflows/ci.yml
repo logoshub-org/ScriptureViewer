@@ -60,7 +60,7 @@ jobs:
       - name: Transpile the core to Kotlin
         run: |
           swift --version
-          swift build --target ScriptureTextSource
+          swift build --target ScriptureText
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

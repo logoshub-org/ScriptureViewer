@@ -1,6 +1,7 @@
 # The scripture text model
 
-`ScriptureText` (`Sources/ScriptureText/Model/ScriptureText.swift`) is what every parser produces and what both viewers draw: a
+`ScriptureText` (`Sources/ScriptureText/Model/ScriptureText.swift`) is what the host's library makes of a module's markup (read from
+its encoded text since 0.4.0, "Encoded text" below) and what both viewers draw: a
 chapter of a Bible or commentary, a dictionary entry, a devotional day. This file explains its shape, the rules it keeps, why it is
 built this way, and what could still change. The viewer's inputs and events are in [ScriptureViewerContract.md](ScriptureViewerContract.md).
 
@@ -16,7 +17,8 @@ flowchart LR
         USFM[USFM]
         Plain[Plain text]
     end
-    Parsers["Parsers<br/>(ScriptureTextOSIS, …USFM)"]
+    Library["The host's library<br/>parses and presents<br/>(0.4.0; the package's own parsers until 0.3.3)"]
+    Encoded["Encoded text<br/>ScriptureText(encoded:)"]
     subgraph Model["ScriptureText"]
         direction TB
         Text["text<br/>one String, the whole chapter"]
@@ -32,7 +34,7 @@ flowchart LR
         Taps["tapTarget(atUTF16Offset:)"]
         Highlights["highlights, copy, search"]
     end
-    Sources --> Parsers --> Model
+    Sources --> Library --> Encoded --> Model
     Model --> IOS
     Model --> Android
     Model --> Taps
@@ -126,11 +128,10 @@ The same search serves two other readers of the spans:
 and a list of styled ranges". Each styler turns the model into its platform's text in one pass over the spans, with no tree to walk.
 Rich-text editors and readers commonly store text the same way, as plain text with marks over ranges.
 
-**It crosses a language boundary cheaply.** Should the core one day sit in another language than the viewer (a shared Rust or
-Kotlin Multiplatform core), the model packs into four plain blocks: the text, the spans as an array of integers (start, length, kind,
-a value or an index into a string table), a small table of strings (Strong's numbers, morphology codes, link targets, note ids), and
-the verses and words as integer arrays. One crossing per chapter, with almost no conversion. Today there is no such boundary: on iOS
-the Swift parser hands the Swift viewer Swift values, and on Android the Kotlin parser hands the Kotlin viewer Kotlin values.
+**It crosses a language boundary cheaply.** The model packs into a few plain blocks: the text, the spans as columns of integers
+(start, length, kind, a value or an index into a table), a table of strings (link targets, note ids and texts), the lexical values,
+and the verses and words as integer arrays. Since 0.4.0 the core that parses sits in another language than the viewer (the host's
+library, in Rust), and the model crosses that boundary in exactly this form, once per chapter: "Encoded text" below.
 
 ## What could change
 
@@ -145,6 +146,10 @@ options from that, in one pass. See "Parsed once, presented per option" below.
 thousands of spans; a chapter has a few thousand.
 
 ## Parsed once, presented per option (0.3.0)
+
+Since 0.4.0 this is the host's library's work, not the package's: the library (eBiblia's `ebtext`, a port of the parsers below,
+checked against 0.3.3 on every chapter and entry of a local corpus) parses once and presents for the reader's options, and the encoded
+text carries the result. The description stays here because it says what the text the viewer is given is.
 
 Until 0.3.0 each parser took the reader's options and wrote only what they showed, so a change of option parsed the chapter
 again, and a parsed chapter was one per set of options. From 0.3.0 a parser writes everything any option can show and says which
@@ -176,6 +181,42 @@ against, and the committed golden files and Kotlin digests were left as they wer
 
 **For a store of parsed chapters** (PocketSword's D264 step 3), a `ParsedText` is the thing to keep: it is the same whatever the
 reader chooses.
+
+## Encoded text (0.4.0)
+
+From 0.4.0 the package parses nothing. The host's library parses a module's markup (OSIS, GBF, ThML, TEI, plain text, USFM),
+presents it for the reader's options, and hands the host the result as bytes; the host passes the bytes to
+`ScriptureText(encoded:)`, which reads them into the model field for field. The package and the library do not depend on each other:
+this layout is the contract between them. Version 1, little-endian, every section at a multiple of 8 bytes from the start, read in
+place (on Android the decoder reads the Kotlin byte array the host has, with no copy).
+
+| Part | Contents |
+|---|---|
+| Header (16 bytes) | `EBTX`; the version (u16, 1); flags (u16, 0); the number of sections (u32); 0 (u32). Then per section: its id, its offset from the start and its length in bytes (three u32). |
+| TEXT (1) | The text, UTF-16LE: the unit every offset counts. |
+| SPANS (2) | The count, then four columns of that many: start, length, value (u32 each), kind (u16). |
+| VERSES (3) | The count, then per verse five u32: verse, start, length, the last verse of a bridge (0 for none), the label (a string, or NONE). |
+| NOTES (4) | The count, then per note five u32: id and text (strings), kind (0 footnote, 1 cross reference), its references (first and count in REFS). |
+| WORDS (5) | The count, then per word four u32: verse, index, start, length. |
+| STRINGS (6) | The count, count + 1 byte offsets into the blob, the UTF-8 blob. Each distinct string once; a string is named by its index. |
+| LEX (7) | Four counts (numbers, codes, data, list). Strong's numbers, three u32 each (language: 0 none, 1 Greek, 2 Hebrew; the number; the suffix, a string or NONE). Morphology codes, four u32 each (scheme: 0 another, by its name, 1 Robinson, 2 OSHM, 3 Packard, 4 Strong's tense numbers, 5 unfoldingWord; that other scheme's name or NONE; the code; the language or NONE). A word's data, six u32 each (first and count in the list of its numbers, its codes and its unrecognised tokens). The list. |
+| REFS (8) | The count, then string indexes: the notes' references. |
+| IDENTITY (9) | When the text has one: work, versification, book (strings), chapter (NONE for none). |
+
+NONE is 0xFFFFFFFF. Span kinds and their values: 1 block (the role's number, in `ParagraphRole`'s order from 0: `mt` … `io`), 2 verse
+number (the verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's marker (a number of LEX), 8 morphology marker (a code of LEX),
+9 word (a datum of LEX), 10 footnote (its id), 11 link (its target), 12 divine name.
+
+**What a reader does with what it does not know.** It skips a section whose id it does not know, and reads a section it needs and does
+not find as empty. It leaves out a span of a kind it does not know, so its text shows plain. It refuses a later version, bytes that do
+not start `EBTX`, and any count, offset or index that points outside the bytes (`EncodedTextError`): it never reads past the end.
+
+**How it is checked.** The Kotlin parity tests decode the library's Psalm 119 (three sets of options) and compare it with the digests
+0.3.3's own parser wrote, unchanged; and every fixture's model, every field, in Swift and in Kotlin. The iOS styler's golden file, made
+from 0.3.3's parse of the invented chapter, is unchanged against the library's. In the library, every chapter and entry of the local
+corpus and of 17 USFM Bibles, encoded by the library and decoded here, equals 0.3.3's parse and presentation (its
+`tools/parity_encoded.sh`). Decoding Psalm 119 with every marker takes about 2 ms (the Mac, and Kotlin on the JVM); on the Android
+emulator, 25 ms the first time in a process and 2 to 3 ms after.
 
 ## Typed Strong's numbers and morphology (0.3.0)
 

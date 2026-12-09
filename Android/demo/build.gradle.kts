@@ -19,7 +19,7 @@ android {
     }
     buildFeatures { compose = true }
     buildTypes {
-        // A release build to measure with (ParseBenchmark): optimised and not debuggable, signed with the debug key.
+        // A release build to measure with (DecodeBenchmark): optimised and not debuggable, signed with the debug key.
         release {
             isMinifyEnabled = true
             signingConfig = signingConfigs.getByName("debug")
@@ -32,8 +32,7 @@ android {
     }
     sourceSets {
         named("main") {
-            assets.directories.add("../../Transpile/Tests/ScriptureTextOSISTests/Resources")
-            assets.directories.add("../../Transpile/Tests/ScriptureTextSourceTests/Resources")
+            assets.directories.add("../../Transpile/Tests/ScriptureTextTests/Resources")
             kotlin.directories.add("../shared/kotlin")
         }
     }
@@ -45,9 +44,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEa
 
 dependencies {
     implementation(project(":scriptureviewer"))
-    implementation("org.logoshub.scripture:ScriptureTextOSIS")
-    implementation("org.logoshub.scripture:ScriptureTextGBF")
-    implementation("org.logoshub.scripture:ScriptureTextSource")
     implementation(platform("androidx.compose:compose-bom:2026.05.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.13.0")

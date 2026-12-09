@@ -5,32 +5,28 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import Foundation
 import ScriptureText
-import ScriptureTextOSIS
 
-/// A small invented chapter in OSIS with one of everything the styler and the view must handle: verse numbers, a Strong's marker,
-/// italic, a footnote, red letter, a morphology marker, a character outside the Basic Multilingual Plane, a poetry line, nested
-/// bold and italic, small text and a link. No module text (plan D24).
+/// The tests' chapters, as encoded text made by the host's library (Fixtures/README.md). `chapter()` is a small invented chapter in
+/// OSIS with one of everything the styler and the view must handle: verse numbers, a Strong's marker, italic, a footnote, red letter, a
+/// morphology marker, a character outside the Basic Multilingual Plane, a poetry line, nested bold and italic, small text and a link.
+/// No module text (plan D24).
 enum ChapterFixture {
 
-	static let entries: [OSISParser.VerseEntry] = [
-		.init(verse: 1, osis: "In the beginning <w lemma=\"strong:H07225\">God</w> created the heaven and the earth."),
-		.init(verse: 2, osis: "And the earth was <transChange type=\"added\">without form</transChange>, and void;\u{00A0}darkness <note n=\"a\">A footnote.</note> was upon the deep."),
-		.init(verse: 3, osis: "<q who=\"Jesus\" marker=\"\"><w morph=\"robinson:HNC\">Let there be light</w></q> \u{05D1}"),
-		.init(verse: 4, osis: "<lg><l level=\"1\">Indented poetry line</l></lg>"),
-		.init(verse: 5, osis: "Second paragraph \u{1D50A} with <hi type=\"bold\">bold<hi type=\"italic\">both</hi></hi><hi type=\"italic\">italic</hi> repair, <hi type=\"small\">small print</hi>, and a <reference osisRef=\"John.3.16\">link</reference>."),
-	]
+	static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
 
-	static func presentation() -> Presentation {
-		var shown = Presentation()
-		shown.strongs = true
-		shown.morphology = true
-		shown.footnotes = true
-		shown.redLetter = true
-		return shown
+	/// A fixture by its name ("psalm23_titles").
+	static func encoded(_ name: String) -> ScriptureText {
+		do {
+			return try ScriptureText(encoded: Data(contentsOf: folder.appendingPathComponent(name + ".ebtx")))
+		} catch {
+			fatalError("the fixture \(name) cannot be read: \(error)")
+		}
 	}
 
+	/// The invented chapter, with Strong's numbers, morphology, notes and red letter shown.
 	static func chapter() -> ScriptureText {
-		OSISParser().parse(entries).present(presentation())
+		encoded("chapter_basic")
 	}
 }
