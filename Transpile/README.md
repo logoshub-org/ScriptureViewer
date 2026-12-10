@@ -18,6 +18,10 @@ Gradle, a JDK 21 or later (Robolectric needs it for Android SDK 36) and the Andr
   every fixture's model, every field of every span, verse, word and note, with `expected_decoded.txt`, which the Swift run wrote. Also
   bytes that are not encoded text (a later version, cut short anywhere) throw, a verse is found, painted and copied alone, a tap finds
   what a full read of the spans would, and the time a decode takes (printed: about 2 ms for Psalm 119 with every marker, in both).
+- Another provider (0.4.1), in the same target: every fixture keeps the rules `validationProblems()` checks; every fixture written as
+  JSON reads back as the same model, every field; `provider_example.json`, written by hand as a provider that knows nothing of encoded
+  text would (unknown keys, a span of an unknown kind, a character outside the Basic Multilingual Plane), reads as the model built in
+  code; and a text that breaks each rule gets the same list of problems in Swift and Kotlin.
 
 Until 0.3.3 the targets here were the parsers' (`ScriptureTextOSISTests`, `ScriptureTextSourceTests`, `ScriptureTextSearchTests`):
 they found two Android bugs the Swift tests could not (a repeated entry shown twice, and `ScriptureText`'s `contains(verse:)` holding
@@ -42,7 +46,8 @@ Every library target of the package at the root is transpiled, so all of its cod
 
 **What it accepts** (plan D158): `Int` only (no `UInt8`/`UInt32`/`Unicode.Scalar`); text as code point arrays through `CodePoints`; no
 `Substring` or `String.Index`; no double optionals, no mutated tuples, no tuples in arrays (two arrays side by side, or a small struct);
-`Codable` under `#if !SKIP`; `public` (not `package`) where a type crosses modules. Where Swift infers a type through a closure or a generic
+`Codable` synthesised only for structs and enums with raw values: write any other by hand, in the type's body, with a keyed container
+(the model's JSON does: `ScriptureText`, `Span`, `Note`, the lexical values), and an enum with associated values under `#if !SKIP`; `public` (not `package`) where a type crosses modules. Where Swift infers a type through a closure or a generic
 (`.span(.link(target: $0))`, `list.append(.init(…))`), write the type out (`Frame.Kind.span(ScriptureText.Attribute.link(target: $0))`).
 Write the NUL character as `"\u{0000}"`: Skip writes `"\u{0}"` as `"\u0"`, which Kotlin rejects. Write a character outside the Basic
 Multilingual Plane itself, not as an escape: Skip writes `"\u{1D50A}"` as `"\u1D50A"`, which Kotlin reads as U+1D50 and an "A".
@@ -59,7 +64,8 @@ Multilingual Plane itself, not as an escape: Skip writes `"\u{1D50A}"` as `"\u1D
 - No regular expressions: write the match out (`GBFParser.separatedReferences` is one, with the expression it replaces in its comment).
 
 **What it rejects that Swift takes**, found on the way: `contains` on an array of strings inside a condition (use a `switch`), a
-ternary that assigns an optional (use an `if`), and `replacingOccurrences` in a file without `import Foundation` (Skip's Foundation
+ternary that assigns an optional (use an `if`), an empty array literal with no type to go by (`XCTAssertEqual(list, [])`; name a typed
+constant), a decoded array used straight from `decodeIfPresent(…) ?? []` (decode into a typed local first), and `replacingOccurrences` in a file without `import Foundation` (Skip's Foundation
 supplies it).
 
 **What is slow in Kotlin** (measured: these made the parser ten times slower before they were fixed; Psalm 119 went from about 105 ms to

@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 // Highlights as data (plan D38): the host says *what* is marked and *how it is named*; the
 // platform view decides how a style looks. A highlight never changes the text or its offsets, so
@@ -31,7 +31,7 @@ public struct HighlightStyle: Hashable, Sendable, Codable {
 public struct Highlight: Equatable, Sendable {
 
     public enum Target: Equatable, Sendable {
-        /// The text of a verse, after its number.
+        /// A verse: its number and its text.
         case verse(Int)
         /// A range of UTF-16 offsets in the text on show (search hits, which are not saved).
         case range(start: Int, length: Int)
@@ -61,12 +61,11 @@ public struct ResolvedHighlight: Equatable, Sendable {
 
 extension ScriptureText {
 
-    /// The ranges to paint for `highlights`. A verse highlight covers the verse's text without
-    /// its number (the number is a superscript the highlight would have to be drawn behind);
-    /// a verse the text does not hold, and a range outside the text, are ignored.
+    /// The ranges to paint for `highlights`. A verse highlight covers the verse's number and its
+    /// text, so the verse reads as one marked piece (0.4.1; before, the number was left out); a
+    /// verse the text does not hold, and a range outside the text, are ignored.
     public func resolve(_ highlights: [Highlight]) -> [ResolvedHighlight] {
         let count = CodePoints.utf16Length(text)
-        let spans = self.spans
         var result: [ResolvedHighlight] = []
         for highlight in highlights {
             switch highlight.target {
@@ -76,18 +75,7 @@ extension ScriptureText {
                 for verse in verses where verse.contains(verse: number) {
                     var start = verse.start
                     let end = verse.start + verse.length
-                    // Past the verse number marker, and the space after it. The marker starts where the verse does: the spans
-                    // are in start order, so search for the last one starting there and look back over those that start with it
-                    // (to the first in order, should there be two).
-                    var index = ScriptureText.lastIndex(startingAtOrBefore: verse.start, count: spans.count) { spans[$0].start }
-                    var markerEnd: Int? = nil
-                    while index >= 0 && spans[index].start == verse.start {
-                        if case .verseNumber(let n) = spans[index].attribute, n == verse.verse {
-                            markerEnd = spans[index].start + spans[index].length
-                        }
-                        index -= 1
-                    }
-                    if let markerEnd { start = markerEnd }
+                    // From the verse number marker, which starts where the verse does; a break or space before it is not painted.
                     while start < end, isBreakOrSpace(atUTF16Offset: start) { start += 1 }
                     if end > start { result.append(.init(start: start, length: end - start, style: highlight.style)) }
                 }

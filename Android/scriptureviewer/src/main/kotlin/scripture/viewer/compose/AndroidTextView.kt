@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 package scripture.viewer.compose
 
@@ -780,6 +780,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
             }
             MotionEvent.ACTION_UP -> {
                 touching = false
+                showHeldSelectionMenu()
                 if (pointers == 2 && !movedPastSlop && event.eventTime - event.downTime < twoFingerTapMillis) {
                     onGesture?.invoke(ScriptureViewerGesture.twoFingerTap)
                 }
@@ -794,6 +795,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
                 // A parent took the touch (a pager, a sheet): nothing of it is a gesture of the reader's.
                 touching = false
                 pointers = 0
+                showHeldSelectionMenu()
             }
         }
         gestures.onTouchEvent(event)
@@ -853,6 +855,30 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     // MARK: Selection and copy
 
     private var selectedLength = 0
+    /** The host's menu was held back while the finger that began or moved the selection was down (0.4.1). */
+    private var selectionMenuHeld = false
+
+    /** The host's menu, held back while the finger was down, comes as it lifts: after the text view has taken the lift, so the
+     *  selection is the one the finger ended on. */
+    private fun showHeldSelectionMenu() {
+        if (!selectionMenuHeld) return
+        selectionMenuHeld = false
+        post {
+            val (start, length) = selectedRange
+            if (hostSelectionMenu && actionMode != null && length > 0) onSelectionMenu?.invoke(start, length)
+        }
+    }
+
+    /** Tells the host its menu may show for a selection, unless a finger on the text is still choosing it (a long press, and the
+     *  drag after it): then the menu is held back until the finger lifts, and the host told to put it away meanwhile. */
+    private fun offerSelectionMenu(start: Int, length: Int) {
+        if (touching) {
+            selectionMenuHeld = true
+            onSelectionMenuHide?.invoke()
+        } else {
+            onSelectionMenu?.invoke(start, length)
+        }
+    }
     /** The selection changed in this turn of the main thread: a menu refresh now is a handle being dragged, not let go. */
     private var selectionJustChanged = false
 
@@ -930,7 +956,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
             if (hostSelectionMenu) {
                 menu.clear()
                 val (start, length) = selectedRange
-                if (length > 0) onSelectionMenu?.invoke(start, length)
+                if (length > 0) offerSelectionMenu(start, length)
                 return true
             }
             menuItems.forEachIndexed { index, item ->
@@ -949,7 +975,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
             menu.clear()
             val (start, length) = selectedRange
             if (length > 0 && selectionJustChanged) onSelectionMenuHide?.invoke()
-            if (length > 0 && !selectionJustChanged) onSelectionMenu?.invoke(start, length)
+            if (length > 0 && !selectionJustChanged) offerSelectionMenu(start, length)
             return true
         }
 

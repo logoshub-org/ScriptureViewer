@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 #if canImport(UIKit)
 import UIKit
@@ -268,12 +268,12 @@ final class ScriptureTextViewTests: XCTestCase {
 		                     verses: [.init(verse: 1, start: 0, length: second - 1), .init(verse: 2, start: second, length: 14)])
 	}
 
-	func testABookmarkedVerseIsPaintedWithoutItsNumberAndLeavesTheTextAlone() {
+	func testABookmarkedVerseIsPaintedWithItsNumberAndLeavesTheTextAlone() {
 		let view = ScriptureTextView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
 		view.display(highlightSample(), theme: ScriptureTextTheme())
 		view.layoutIfNeeded()
 		view.setBookmarkHighlights(verses: [2], hexColours: ["#FF0000"])
-		XCTAssertEqual(view.highlightedStrings(), ["And the Earth"])
+		XCTAssertEqual(view.highlightedStrings(), ["2And the Earth"])   // the number with its text (0.4.1)
 		XCTAssertEqual(view.displayedText, "1In the beginning God\n2And the Earth")
 		view.setBookmarkHighlights(verses: [], hexColours: [])
 		XCTAssertEqual(view.highlightedStrings(), [])
@@ -285,9 +285,9 @@ final class ScriptureTextViewTests: XCTestCase {
 		view.layoutIfNeeded()
 		view.setBookmarkHighlights(verses: [1], hexColours: [""])
 		view.highlightSearchTerms(["earth"])
-		XCTAssertEqual(view.highlightedStrings(), ["In the beginning God", "Earth"])
+		XCTAssertEqual(view.highlightedStrings(), ["1In the beginning God", "Earth"])
 		view.highlightSearchTerms([])
-		XCTAssertEqual(view.highlightedStrings(), ["In the beginning God"])
+		XCTAssertEqual(view.highlightedStrings(), ["1In the beginning God"])
 		view.clearHighlights()
 		XCTAssertEqual(view.highlightedStrings(), [])
 	}

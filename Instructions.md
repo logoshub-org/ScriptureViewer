@@ -27,14 +27,14 @@ preferences, resolves no lookups and has no dependency on any Bible engine.
 |---|---|---|
 | `ScriptureViewer` | The viewer, with the text model. A SwiftUI view over a TextKit 2 text view. | iOS 17 |
 | `ScriptureViewerSkipUI` | Android only: the viewer as a SwiftUI view for a Skip app (its body is the Compose viewer). | Skip |
-| `ScriptureText` | The text model: text, styled spans, verse ranges, word anchors, paragraph roles, notes, passage identity, and encoded text read into it. | Foundation |
+| `ScriptureText` | The text model: text, styled spans, verse ranges, word anchors, paragraph roles, notes, passage identity; read from encoded text or JSON, and checked against its rules. | Foundation |
 
 `ScriptureText` has no UI framework and builds on any platform Swift runs on. On macOS `ScriptureViewer` is a placeholder that shows
 nothing, so code shared with iOS and Android still builds on a Mac.
 
 Until 0.3.3 the package also parsed module markup (`ScriptureTextOSIS`, `ScriptureTextGBF`, `ScriptureTextThML`, `ScriptureTextTEI`,
 `ScriptureTextPlain`, `ScriptureTextUSFM`, the module source `ScriptureTextSource`, the versifications and the search). From 0.4.0 that
-is the host's library's work, and the package reads what it makes: [Getting text into the viewer](#getting-text-into-the-viewer).
+is a provider's work, and the package reads what it makes: [Getting text into the viewer](#getting-text-into-the-viewer).
 
 ## Installing
 
@@ -46,7 +46,7 @@ In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.4.0"),
+    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.4.1"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
@@ -57,22 +57,26 @@ targets: [
 
 ## Getting text into the viewer
 
-The viewer shows a `ScriptureText`. The package does not parse module markup (0.4.0): a library parses a chapter or entry, presents it
-for the reader's options (headings, notes, red letter, Strong's numbers and morphology, verse per line, accents and points), and gives
-it to the host as **encoded text**, bytes in the layout [ScriptureTextModel.md](ScriptureTextModel.md#encoded-text-040) sets out.
-The host passes the bytes on:
+The viewer shows a `ScriptureText`. The package does not parse module markup (0.4.0): a **provider** parses a chapter or entry,
+presents it for the reader's options (headings, notes, red letter, Strong's numbers and morphology, verse per line, accents and
+points), and hands it over in one of three forms, which all make the same model:
 
 ```swift
 import ScriptureViewer
 
-let bytes: Data = …                                   // from the library: a chapter, a dictionary entry, a commentary's verse
-let chapter = try ScriptureText(encoded: bytes)       // throws EncodedTextError for bytes it cannot read
+let chapter = try ScriptureText(encoded: bytes)   // encoded text: compact bytes, the quickest to read; throws EncodedTextError
+let chapter = try ScriptureText(json: data)       // JSON: the simplest to write, from any language (0.4.1)
+let chapter = ScriptureText(text: "…", spans: spans, verses: verses, words: words)   // built in code
 ```
 
-On Android (Kotlin, the transpiled model): `ScriptureText(encoded = Data(platformValue = bytes))`, with the `ByteArray` the library
-gave. PocketSword's library, eBiblia, makes encoded text from SWORD modules and USFM Bibles (`EbLibrary.text(forModule:book:chapter:options:)`
-and its kin). The package and the library do not depend on each other; a change of option is a new call to the library, and a new
-`ScriptureText`.
+On Android (Kotlin, the transpiled model): `ScriptureText(encoded = Data(platformValue = bytes))` with the provider's `ByteArray`, and
+`ScriptureText(json = …)` the same way. The forms, the rules a provider keeps and the JSON are set out in
+[ScriptureTextModel.md](ScriptureTextModel.md#providing-text-041); `chapter.validationProblems()` checks a text against the rules, for
+a provider's tests.
+
+eBiblia, PocketSword's library, is the reference provider: it makes encoded text from SWORD modules and USFM Bibles
+(`EbLibrary.text(forModule:book:chapter:options:)` and its kin), and the package's fixtures come from it. The package and a provider
+do not depend on each other; a change of option is a new call to the provider, and a new `ScriptureText`.
 
 `ScriptureDisplayOptions` stays as a value for the reader's choices, for a host to keep and to hand its library.
 
@@ -132,5 +136,5 @@ viewer target is kept small on purpose: what a host needs is `public`, and a tes
 
 ## Licence
 
-The package is MPL-2.0 (see [LICENSE](LICENSE)): each source file states it. It contains no GPL code, so a GPL, proprietary or other
-application may use it, as the MPL allows. The test modules keep their own licences: see [NOTICE](NOTICE).
+The package is Apache-2.0 (see [LICENSE](LICENSE)): each source file states it. It contains no GPL code, so a proprietary or open-source
+application may use it, as the Apache License allows. The test modules keep their own licences: see [NOTICE](NOTICE).

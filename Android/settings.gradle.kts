@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
 // The Android scripture viewer (plan D185): a hand-written `TextView` surface under a thin Compose wrapper, over the portable core

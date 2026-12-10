@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 #if canImport(UIKit)
 
@@ -21,7 +21,7 @@ import ScriptureText
 ///
 /// This is a plain value type with no knowledge of the app: build one directly in tests, or let the host read its own
 /// preferences into one (the app does this in `ScriptureThemePreferences.swift`, which is GPL; this file touches no
-/// SWORD or app code, so it can move into the MPL-2.0 viewer package, plan §13).
+/// SWORD or app code, so it can move into the Apache-2.0 viewer package, plan §13).
 public struct ScriptureTextTheme {
 
 	// MARK: - Defaults

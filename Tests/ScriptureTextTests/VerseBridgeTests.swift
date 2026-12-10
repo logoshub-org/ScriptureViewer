@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 import Foundation
 import Testing
@@ -46,11 +46,11 @@ struct VerseBridgeTests {
         #expect(m.verseRange(containing: 4) == nil)
     }
 
-    @Test func highlightingAVerseOfABridgeHighlightsTheBridgeWithoutItsNumber() {
+    @Test func highlightingAVerseOfABridgeHighlightsTheBridgeWithItsNumber() {
         let m = sample()
         let resolved = m.resolve([Highlight(.verse(2), style: .bookmark(colour: "#FF0000"))])
         #expect(resolved.count == 1)
-        #expect(resolved.first.flatMap { m.substring(utf16Start: $0.start, length: $0.length) } == "In the beginning")
+        #expect(resolved.first.flatMap { m.substring(utf16Start: $0.start, length: $0.length) } == "1-2 In the beginning")
     }
 
     @Test func copyingABridgeReportsAllItsVerses() {

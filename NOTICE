@@ -4,8 +4,8 @@ COPYRIGHT
   Copyright (C) 2026 Logos Hub Ltd.
 
 LICENSE OF THIS DISTRIBUTION
-  The Swift sources and Package.swift are distributed under the Mozilla Public License, version 2.0
-  (MPL-2.0); each source file says so in its header (the text is in the file LICENSE). The files named
+  The Swift sources and Package.swift are distributed under the Apache License, version 2.0
+  (Apache-2.0); each source file says so in its header (the text is in the file LICENSE). The files named
   below carry their own terms, and so do the test modules.
 
 THIRD-PARTY COMPONENTS
@@ -20,7 +20,7 @@ DEPENDENCIES
   of this repository.
 
 ANDROID
-  Android/ (the Compose viewer, its demo and tests) is MPL-2.0, as each file's header says. Its Kotlin is
+  Android/ (the Compose viewer, its demo and tests) is Apache-2.0, as each file's header says. Its Kotlin is
   also built into the ScriptureViewer target on Android (linked from Sources/ScriptureViewer/Skip/).
 
 TEST DATA (TestModules/)

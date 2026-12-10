@@ -1,10 +1,10 @@
 // swift-tools-version: 6.0
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 import PackageDescription
 
 let package = Package(
@@ -49,7 +49,7 @@ let package = Package(
             name: "ScriptureTextTests",
             dependencies: ["ScriptureText"]
         ),
-        // Keeps the package what it claims to be: a small public surface, MPL-2.0 headers, no engine or app names.
+        // Keeps the package what it claims to be: a small public surface, Apache-2.0 headers, no engine or app names.
         .testTarget(
             name: "PackageGuardTests"
         ),

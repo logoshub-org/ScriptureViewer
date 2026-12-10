@@ -1,7 +1,7 @@
 # The scripture text model
 
-`ScriptureText` (`Sources/ScriptureText/Model/ScriptureText.swift`) is what the host's library makes of a module's markup (read from
-its encoded text since 0.4.0, "Encoded text" below) and what both viewers draw: a
+`ScriptureText` (`Sources/ScriptureText/Model/ScriptureText.swift`) is what a provider makes of a module's markup (built in code,
+read from JSON, or read from encoded text: "Providing text" below) and what both viewers draw: a
 chapter of a Bible or commentary, a dictionary entry, a devotional day. This file explains its shape, the rules it keeps, why it is
 built this way, and what could still change. The viewer's inputs and events are in [ScriptureViewerContract.md](ScriptureViewerContract.md).
 
@@ -17,8 +17,8 @@ flowchart LR
         USFM[USFM]
         Plain[Plain text]
     end
-    Library["The host's library<br/>parses and presents<br/>(0.4.0; the package's own parsers until 0.3.3)"]
-    Encoded["Encoded text<br/>ScriptureText(encoded:)"]
+    Library["A provider<br/>parses and presents<br/>(eBiblia is the reference;<br/>the package's own parsers until 0.3.3)"]
+    Encoded["Encoded text, JSON,<br/>or built in code"]
     subgraph Model["ScriptureText"]
         direction TB
         Text["text<br/>one String, the whole chapter"]
@@ -182,13 +182,109 @@ against, and the committed golden files and Kotlin digests were left as they wer
 **For a store of parsed chapters** (PocketSword's D264 step 3), a `ParsedText` is the thing to keep: it is the same whatever the
 reader chooses.
 
+## Providing text (0.4.1)
+
+The viewer shows a `ScriptureText` and does not know who made it. Anything that can say what a chapter's text is, where its verses
+and words lie and what its ranges mean can feed it: a library over SWORD modules or USFM files, a server's API, a database, test data
+written by hand. eBiblia (SWORD modules and USFM Bibles, in Rust) is the reference provider, the first and the one the fixtures come
+from; nothing in the package depends on it, and the package's tests check every rule below against what it makes.
+
+### Three ways in
+
+| Route | Suits | Platforms |
+|---|---|---|
+| Built in code: `ScriptureText(text:spans:verses:notes:words:identity:)` | A provider in Swift (or Kotlin, through Skip) with data of its own | iOS, Android |
+| JSON: `ScriptureText(json:)` | A provider in any language, a server, a text written by hand; the simplest to write | iOS, Android (0.4.1) |
+| Encoded text: `ScriptureText(encoded:)` | A library in another language, crossing once per chapter; the smallest and quickest to read | iOS, Android |
+
+All three make the same model, and `json()` writes any model as JSON. A provider does not have to put spans, verses or words in
+order: the model sorts them when it is made.
+
+### The rules a provider keeps
+
+`validationProblems()` checks these, and lists what breaks them, one line each (empty when the text keeps them all). It is for a
+provider's tests and debug builds; the viewer does not call it, and draws a text that breaks a rule as well as it can.
+
+1. **Ranges are UTF-16.** Every start and length counts UTF-16 code units, lies inside `text`, and never falls between the two units of
+   a character outside the Basic Multilingual Plane.
+2. **A block covers whole lines.** A `block` span starts at the start of the text or after a `\n`, and ends at the end of the text or
+   before a `\n`. An ordinary prose paragraph has no span: `\n` alone separates it.
+3. **Verses do not overlap.** A verse's range starts at its verse-number marker, where it has one (a text shown without verse numbers
+   has none), and runs to the next verse's start, trailing whitespace left out. A bridge (`1-2`) is one range, `verse` its first verse
+   and `lastVerse` its last, after it. A verse in parts (`14a`, `14b`) is a range for each part, with `label` the part's number.
+4. **Words are counted in each verse.** Every word of canonical text has an anchor: its verse, and its `index` counting 0, 1, 2 … in
+   text order within the verse (through every part of a verse in parts). The anchor's range is the word without the punctuation
+   around it, inside a range of its verse; anchors do not overlap.
+5. **Notes are named once.** Each note's `id` is used once, and each `footnote` span names a note.
+
+These the check cannot see, and the viewer relies on them:
+
+- **Spans say what text is, never how it looks**: red letter, not red; a heading, not a font size. Each platform's theme decides.
+- **A word keeps its index whatever the reader shows.** Saved highlights, notes and selections key on *(verse, word index)*, so a
+  provider numbers the same words the same way with Strong's markers, headings or notes shown or hidden, and from one version of
+  itself to the next. Two providers of the same Bible need not agree: saved data is keyed by the work (`PassageIdentity.work`).
+- **Only canonical text has words.** Headings and other roles that are not canonical (`ParagraphRole.isCanonical`) carry no anchors,
+  and markers (Strong's, morphology, footnote) are text of their own, outside the word they follow.
+- **A chapter names itself.** `identity` (the work, its versification, the OSIS book id and the chapter) is what turns a word anchor
+  into a `WordReference` that outlasts the text on show; a text with no identity can be shown but not saved against.
+
+### JSON
+
+The model as a JSON object. Only `text` is required; every list may be left out, keys a reader does not know are ignored, and a span
+of a kind it does not know is left out (its text shows plain), so a newer provider still feeds an older viewer. A known kind without
+its value, or a value of the wrong type, throws the decoder's error. `Transpile/Tests/ScriptureTextTests/Resources/provider_example.json`
+is a whole example, read the same in Swift and in Kotlin.
+
+```json
+{
+  "text": "A Psalm of David\n1 In the beginning LORD spoke* 2-3 Let there be light.",
+  "spans": [
+    {"start": 0, "length": 16, "kind": "block", "role": "s1"},
+    {"start": 17, "length": 1, "kind": "verseNumber", "verse": 1},
+    {"start": 19, "length": 2, "kind": "word",
+     "lexical": {"strongs": [{"language": "hebrew", "number": 7225}], "morphology": [{"scheme": "oshm", "code": "HR/Ncfsa"}]}},
+    {"start": 36, "length": 4, "kind": "divineName"},
+    {"start": 46, "length": 1, "kind": "footnote", "id": "n1"},
+    {"start": 48, "length": 3, "kind": "verseNumber", "verse": 2}
+  ],
+  "verses": [{"verse": 1, "start": 17, "length": 30}, {"verse": 2, "lastVerse": 3, "start": 48, "length": 23}],
+  "words": [{"verse": 1, "index": 0, "start": 19, "length": 2}, {"verse": 1, "index": 1, "start": 22, "length": 3}],
+  "notes": [{"id": "n1", "text": "Or, said."}],
+  "identity": {"work": "EXAMPLE", "versification": "KJV", "book": "Ps", "chapter": 1}
+}
+```
+
+(The words are cut short here: a whole text anchors every word of verse 1 and verse 2.)
+
+| Span `kind` | Its value | |
+|---|---|---|
+| `block` | `role` | A `ParagraphRole` by its USFM name: `mt`, `cl`, `ms`, `mr`, `s1`, `s2`, `r`, `d`, `qa`, `sp`, `q1`–`q4`, `qr`, `li1`, `li2`, `ip`, `io`. |
+| `verseNumber` | `verse` | The verse number the marker shows. |
+| `redLetter`, `small`, `bold`, `italic`, `divineName` | none | |
+| `strongs` | `number` | A visible Strong's marker's number: `{"language": "greek" or "hebrew", "number": 7225, "suffix": "a"}`; `language` and `suffix` may be left out. |
+| `morph` | `code` | A visible morphology marker's code: `{"scheme": "robinson", "code": "N-NSF", "language": "He"}`. The scheme by name: `robinson`, `oshm`, `packard`, `strongMorph`, `unfoldingWord`, or any other name; `""` or left out for none. `language` may be left out. |
+| `word` | `lexical` | What the word carries: `{"strongs": [...], "morphology": [...], "unrecognised": ["lemma.TR:και"]}`, each list may be left out, and `lexical` too. |
+| `footnote` | `id` | The note's `id`. |
+| `link` | `target` | Where it goes, an OSIS reference such as `John.3.16`. |
+
+| Object | Keys |
+|---|---|
+| verse | `verse`, `start`, `length`; `lastVerse` for a bridge, `label` for a number printed otherwise (`3a`, a published number) |
+| word | `verse`, `index`, `start`, `length` |
+| note | `id`, `text`; `references` (OSIS references, none if left out), `kind` (`footnote`, the default, or `crossReference`) |
+| identity | `work`, `versification`, `book` (an OSIS id), `chapter` (left out for content that is not a chapter) |
+
+Before 0.4.1 the model's JSON was Swift's synthesised form, on iOS only; JSON written by 0.4.0 does not read in 0.4.1 (nothing saved
+it). Encoded text is smaller and quicker to read than JSON; JSON is easier to write and to read by eye.
+
 ## Encoded text (0.4.0)
 
-From 0.4.0 the package parses nothing. The host's library parses a module's markup (OSIS, GBF, ThML, TEI, plain text, USFM),
+From 0.4.0 the package parses nothing. A provider parses a module's markup (eBiblia: OSIS, GBF, ThML, TEI, plain text, USFM),
 presents it for the reader's options, and hands the host the result as bytes; the host passes the bytes to
-`ScriptureText(encoded:)`, which reads them into the model field for field. The package and the library do not depend on each other:
+`ScriptureText(encoded:)`, which reads them into the model field for field. The package and the provider do not depend on each other:
 this layout is the contract between them. Version 1, little-endian, every section at a multiple of 8 bytes from the start, read in
-place (on Android the decoder reads the Kotlin byte array the host has, with no copy).
+place (on Android the decoder reads the Kotlin byte array the host has, with no copy). `EBTX`, the format's tag, is only its name:
+any provider may write it.
 
 | Part | Contents |
 |---|---|
@@ -203,8 +299,8 @@ place (on Android the decoder reads the Kotlin byte array the host has, with no 
 | REFS (8) | The count, then string indexes: the notes' references. |
 | IDENTITY (9) | When the text has one: work, versification, book (strings), chapter (NONE for none). |
 
-NONE is 0xFFFFFFFF. Span kinds and their values: 1 block (the role's number, in `ParagraphRole`'s order from 0: `mt` … `io`), 2 verse
-number (the verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's marker (a number of LEX), 8 morphology marker (a code of LEX),
+NONE is 0xFFFFFFFF. Span kinds and their values: 1 block (the role's number: 0 `mt`, 1 `cl`, 2 `ms`, 3 `mr`, 4 `s1`, 5 `s2`, 6 `r`,
+7 `d`, 8 `qa`, 9 `sp`, 10 `q1`, 11 `q2`, 12 `q3`, 13 `q4`, 14 `qr`, 15 `li1`, 16 `li2`, 17 `ip`, 18 `io`), 2 verse number (the verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's marker (a number of LEX), 8 morphology marker (a code of LEX),
 9 word (a datum of LEX), 10 footnote (its id), 11 link (its target), 12 divine name.
 
 **What a reader does with what it does not know.** It skips a section whose id it does not know, and reads a section it needs and does

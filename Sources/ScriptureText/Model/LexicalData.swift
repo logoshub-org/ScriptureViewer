@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 // A word's lexical data as values (PocketSword plan D229, D264; `ScriptureTextModel.md`, "Typed Strong's numbers and morphology"):
 // Strong's numbers, morphology codes with their scheme, and the lemma tokens no type covers. The sources write them as text
@@ -15,7 +15,7 @@
 import Foundation
 
 /// A Strong's number: G3056, H7225, H1234a.
-public struct StrongsNumber: Hashable, Sendable {
+public struct StrongsNumber: Hashable, Sendable, Codable {
 
     public enum Language: Hashable, Sendable {
         case greek, hebrew
@@ -89,6 +89,33 @@ public struct StrongsNumber: Hashable, Sendable {
     /// "strong:H7225", as OSIS writes it (without leading zeros).
     public var token: String { "strong:" + display }
 
+    // JSON (0.4.1): {"language": "hebrew", "number": 7225, "suffix": "a"}; `language` ("greek" or "hebrew") and `suffix` may be
+    // left out.
+    private enum CodingKeys: String, CodingKey { case language, number, suffix }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let name = try container.decodeIfPresent(String.self, forKey: CodingKeys.language)
+        var language: Language? = nil
+        if name == "greek" { language = Language.greek }
+        if name == "hebrew" { language = Language.hebrew }
+        if name != nil && language == nil {
+            throw DecodingError.dataCorruptedError(forKey: CodingKeys.language, in: container,
+                                                   debugDescription: "a Strong's language is greek or hebrew")
+        }
+        let suffix = try container.decodeIfPresent(String.self, forKey: CodingKeys.suffix)
+        self.language = language
+        self.number = try container.decode(Int.self, forKey: CodingKeys.number)
+        self.suffix = (suffix?.isEmpty ?? true) ? nil : suffix
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let language { try container.encode(language == Language.hebrew ? "hebrew" : "greek", forKey: CodingKeys.language) }
+        try container.encode(number, forKey: CodingKeys.number)
+        try container.encodeIfPresent(suffix, forKey: CodingKeys.suffix)
+    }
+
     /// Whether this is the same number as `other` for a search: the same number, and the same language where both name one. A
     /// suffix (a sense of the number) does not count, so H1234a is found by H1234.
     public func matches(_ other: StrongsNumber) -> Bool {
@@ -99,7 +126,7 @@ public struct StrongsNumber: Hashable, Sendable {
 }
 
 /// A morphology code and the scheme it belongs to.
-public struct MorphologyCode: Hashable, Sendable {
+public struct MorphologyCode: Hashable, Sendable, Codable {
 
     public enum Scheme: Hashable, Sendable {
         /// Robinson's Greek codes (`robinson:N-NSF`).
@@ -199,12 +226,31 @@ public struct MorphologyCode: Hashable, Sendable {
         }
     }
 
+    // JSON (0.4.1): {"scheme": "robinson", "code": "N-NSF", "language": "He"}; the scheme by its name (`Scheme.name`: "robinson",
+    // "oshm", "packard", "strongMorph", "unfoldingWord", or any other), "" or left out for none; `language` may be left out.
+    private enum CodingKeys: String, CodingKey { case scheme, code, language }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let language = try container.decodeIfPresent(String.self, forKey: CodingKeys.language)
+        self.scheme = Scheme(name: try container.decodeIfPresent(String.self, forKey: CodingKeys.scheme) ?? "")
+        self.code = try container.decode(String.self, forKey: CodingKeys.code)
+        self.language = (language?.isEmpty ?? true) ? nil : language
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(scheme.name, forKey: CodingKeys.scheme)
+        try container.encode(code, forKey: CodingKeys.code)
+        try container.encodeIfPresent(language, forKey: CodingKeys.language)
+    }
+
     private static func isLetter(_ c: Int) -> Bool { (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) }
 }
 
 /// What a word carries: zero or more Strong's numbers and morphology codes, and the lemma tokens neither covers, kept as they came
 /// (`lemma.TR:και`, `lemma.usfm:λόγος`).
-public struct LexicalData: Hashable, Sendable {
+public struct LexicalData: Hashable, Sendable, Codable {
     public var strongs: [StrongsNumber]
     public var morphology: [MorphologyCode]
     public var unrecognised: [String]
@@ -245,13 +291,28 @@ public struct LexicalData: Hashable, Sendable {
     public var morphText: String? {
         morphology.isEmpty ? nil : morphology.map { $0.token }.joined(separator: " ")
     }
+
+    // JSON (0.4.1): {"strongs": [...], "morphology": [...], "unrecognised": [...]}, each may be left out.
+    private enum CodingKeys: String, CodingKey { case strongs, morphology, unrecognised }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.strongs = try container.decodeIfPresent([StrongsNumber].self, forKey: CodingKeys.strongs) ?? []
+        self.morphology = try container.decodeIfPresent([MorphologyCode].self, forKey: CodingKeys.morphology) ?? []
+        self.unrecognised = try container.decodeIfPresent([String].self, forKey: CodingKeys.unrecognised) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if !strongs.isEmpty { try container.encode(strongs, forKey: CodingKeys.strongs) }
+        if !morphology.isEmpty { try container.encode(morphology, forKey: CodingKeys.morphology) }
+        if !unrecognised.isEmpty { try container.encode(unrecognised, forKey: CodingKeys.unrecognised) }
+    }
 }
 
-// The model's JSON (a convenience of the iOS side; Skip synthesises Codable only for enums with raw values), synthesised.
+// The enums' own Codable is Swift's synthesised one, kept for iOS code that encodes one alone (Skip synthesises Codable only for enums
+// with raw values). In the model's JSON the structs above write them by name, on both platforms.
 #if !SKIP
-extension StrongsNumber: Codable {}
 extension StrongsNumber.Language: Codable {}
-extension MorphologyCode: Codable {}
 extension MorphologyCode.Scheme: Codable {}
-extension LexicalData: Codable {}
 #endif

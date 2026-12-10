@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 import Foundation
 import XCTest
@@ -31,9 +31,11 @@ final class PackageGuardTests: XCTestCase {
 	}
 
 	/// The same for the whole package: the viewer, its SwiftUI wrapper and the model. 811 in 0.3.3, with the parsers, the module source,
-	/// the versifications and the search; 465 in 0.4.0, when they moved to the host's library and the package reads encoded text.
+	/// the versifications and the search; 465 in 0.4.0, when they moved to the host's library and the package reads encoded text; 478 in
+	/// 0.4.1, with JSON on both platforms (`init(json:)`, `json()`, and the hand-written Codable of the text, its notes and spans, and
+	/// the lexical values) and `validationProblems()`, for a provider of text.
 	func testThePackagesPublicSurfaceHasNotGrown() throws {
-		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 465)
+		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 478)
 	}
 
 	/// The lines that declare something `public`, comments aside.
@@ -49,16 +51,16 @@ final class PackageGuardTests: XCTestCase {
 		return count
 	}
 
-	/// Every source file is MPL-2.0 (0.3.3 also embedded SIL's versification files, MIT; they left with the parsers), and uses no engine, no
+	/// Every source file is Apache-2.0 (0.3.3 also embedded SIL's versification files, MIT; they left with the parsers), and uses no engine, no
 	/// defaults and no notification: those belong to the host. The compiler already stops the package importing an app; this catches the
 	/// names that would sneak in through a string.
-	func testEverySourceIsMPLAndTouchesNoHostThings() throws {
+	func testEverySourceIsApacheAndTouchesNoHostThings() throws {
 		let names = ["UserDefaults", "NotificationCenter", "SwordRawChapterReader", "SwordLibrary", "PSModuleController", "NSUserDefaults"]
 		let otherLicences: [String: String] = [:]
 		var checked = 0
 		for file in try swiftFiles(in: "Sources") {
 			let source = try String(contentsOf: file, encoding: .utf8)
-			let header = otherLicences[file.lastPathComponent] ?? "// SPDX-License-Identifier: MPL-2.0"
+			let header = otherLicences[file.lastPathComponent] ?? "// SPDX-License-Identifier: Apache-2.0"
 			XCTAssertTrue(source.hasPrefix(header), "\(file.lastPathComponent) lacks the \(header.dropFirst(28)) header")
 			let code = source.split(separator: "\n", omittingEmptySubsequences: false)
 				.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
 // A screen to try the viewer by hand: Psalm 119 between two Compose bars that come and go as the viewer asks.

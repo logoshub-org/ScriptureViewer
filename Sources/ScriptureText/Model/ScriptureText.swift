@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 // The portable scripture text model (plan §4, D31): one plain string plus
 // semantic ranges. Spans carry meaning, never fonts or colours — the platform
@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct ScriptureText: Equatable, Sendable {
+public struct ScriptureText: Equatable, Sendable, Codable {
     /// The whole chapter or entry as plain text; "\n" separates paragraphs.
     public var text: String
     /// Half-open UTF-16 ranges carrying semantic attributes, in start order (longer first where two start together). Assigning
@@ -80,6 +80,56 @@ public struct ScriptureText: Equatable, Sendable {
         self.identity = parts.identity
     }
 
+    // MARK: JSON (0.4.1)
+
+    /// A text from JSON, on both platforms: the form `ScriptureTextModel.md` sets out under "JSON", for a provider that writes
+    /// JSON rather than encoded text, and the form `json()` writes. Only `text` is required; a span of a kind this reader does not
+    /// know is left out, so its text shows plain. Throws the decoder's error for JSON that does not have this form.
+    public init(json data: Data) throws {
+        let decoded = try JSONDecoder().decode(ScriptureText.self, from: data)
+        self.text = decoded.text
+        self.orderedSpans = decoded.orderedSpans
+        self.tapReach = decoded.tapReach
+        self.verses = decoded.verses
+        self.notes = decoded.notes
+        self.words = decoded.words
+        self.identity = decoded.identity
+    }
+
+    /// The text as JSON, in the form `init(json:)` reads.
+    public func json() throws -> Data {
+        try JSONEncoder().encode(self)
+    }
+
+    private enum CodingKeys: String, CodingKey { case text, spans, verses, notes, words, identity }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.text = try container.decode(String.self, forKey: CodingKeys.text)
+        let entries: [SpanEntry] = try container.decodeIfPresent([SpanEntry].self, forKey: CodingKeys.spans) ?? []
+        var spans: [Span] = []
+        for entry in entries {
+            if let span = entry.span { spans.append(span) }
+        }
+        let ordered = ScriptureText.ordered(spans)
+        self.orderedSpans = ordered
+        self.tapReach = ScriptureText.tapReach(of: ordered)
+        self.verses = ScriptureText.versesInStartOrder(try container.decodeIfPresent([VerseRange].self, forKey: CodingKeys.verses) ?? [])
+        self.notes = try container.decodeIfPresent([Note].self, forKey: CodingKeys.notes) ?? []
+        self.words = ScriptureText.wordsInStartOrder(try container.decodeIfPresent([WordAnchor].self, forKey: CodingKeys.words) ?? [])
+        self.identity = try container.decodeIfPresent(PassageIdentity.self, forKey: CodingKeys.identity)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(text, forKey: CodingKeys.text)
+        try container.encode(spans, forKey: CodingKeys.spans)
+        try container.encode(verses, forKey: CodingKeys.verses)
+        try container.encode(notes, forKey: CodingKeys.notes)
+        try container.encode(words, forKey: CodingKeys.words)
+        try container.encodeIfPresent(identity, forKey: CodingKeys.identity)
+    }
+
     public struct Note: Equatable, Sendable, Codable {
         public var id: String
         /// The note's text, whitespace-collapsed.
@@ -100,9 +150,30 @@ public struct ScriptureText: Equatable, Sendable {
             self.references = references
             self.kind = kind
         }
+
+        private enum CodingKeys: String, CodingKey { case id, text, references, kind }
+
+        /// `references` and `kind` may be left out: none, and a footnote.
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: CodingKeys.id)
+            self.text = try container.decode(String.self, forKey: CodingKeys.text)
+            self.references = try container.decodeIfPresent([String].self, forKey: CodingKeys.references) ?? []
+            self.kind = try container.decodeIfPresent(Kind.self, forKey: CodingKeys.kind) ?? Kind.footnote
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id, forKey: CodingKeys.id)
+            try container.encode(text, forKey: CodingKeys.text)
+            try container.encode(references, forKey: CodingKeys.references)
+            try container.encode(kind, forKey: CodingKeys.kind)
+        }
     }
 
-    public struct Span: Equatable, Sendable {
+    /// In JSON a span is flat: its start, length and `kind`, and the one value that kind carries ("JSON" in
+    /// `ScriptureTextModel.md`): `{"start": 0, "length": 1, "kind": "verseNumber", "verse": 1}`.
+    public struct Span: Equatable, Sendable, Codable {
         public var start: Int
         public var length: Int
         public var attribute: Attribute
@@ -111,6 +182,72 @@ public struct ScriptureText: Equatable, Sendable {
             self.start = start
             self.length = length
             self.attribute = attribute
+        }
+
+        /// Throws for a kind this reader does not know; a whole text read with `init(json:)` leaves such a span out instead.
+        public init(from decoder: Decoder) throws {
+            let entry = try SpanEntry(from: decoder)
+            guard let span = entry.span else {
+                throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath,
+                                                                       debugDescription: "a span of a kind not known: \(entry.kind)"))
+            }
+            self.start = span.start
+            self.length = span.length
+            self.attribute = span.attribute
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: SpanKeys.self)
+            try container.encode(start, forKey: SpanKeys.start)
+            try container.encode(length, forKey: SpanKeys.length)
+            try container.encode(ScriptureText.kindName(attribute), forKey: SpanKeys.kind)
+            switch attribute {
+            case .block(let role): try container.encode(role, forKey: SpanKeys.role)
+            case .verseNumber(let verse): try container.encode(verse, forKey: SpanKeys.verse)
+            case .strongs(let number): try container.encode(number, forKey: SpanKeys.number)
+            case .morph(let code): try container.encode(code, forKey: SpanKeys.code)
+            case .word(let data): try container.encode(data, forKey: SpanKeys.lexical)
+            case .footnote(let id):
+                let value: String = id
+                try container.encode(value, forKey: SpanKeys.id)
+            case .link(let target):
+                let value: String = target
+                try container.encode(value, forKey: SpanKeys.target)
+            default: break
+            }
+        }
+    }
+
+    /// A span's keys in JSON.
+    enum SpanKeys: String, CodingKey { case start, length, kind, role, verse, number, code, lexical, id, target }
+
+    /// A span as read from JSON, nil for a kind this reader does not know.
+    struct SpanEntry: Decodable {
+        var kind: String
+        var span: Span?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: SpanKeys.self)
+            let start = try container.decode(Int.self, forKey: SpanKeys.start)
+            let length = try container.decode(Int.self, forKey: SpanKeys.length)
+            self.kind = try container.decode(String.self, forKey: SpanKeys.kind)
+            var attribute: Attribute? = nil
+            switch kind {
+            case "block": attribute = Attribute.block(try container.decode(ParagraphRole.self, forKey: SpanKeys.role))
+            case "verseNumber": attribute = Attribute.verseNumber(try container.decode(Int.self, forKey: SpanKeys.verse))
+            case "redLetter": attribute = Attribute.redLetter
+            case "small": attribute = Attribute.small
+            case "bold": attribute = Attribute.bold
+            case "italic": attribute = Attribute.italic
+            case "strongs": attribute = Attribute.strongs(try container.decode(StrongsNumber.self, forKey: SpanKeys.number))
+            case "morph": attribute = Attribute.morph(try container.decode(MorphologyCode.self, forKey: SpanKeys.code))
+            case "word": attribute = Attribute.word(try container.decodeIfPresent(LexicalData.self, forKey: SpanKeys.lexical) ?? LexicalData())
+            case "footnote": attribute = Attribute.footnote(id: try container.decode(String.self, forKey: SpanKeys.id))
+            case "link": attribute = Attribute.link(target: try container.decode(String.self, forKey: SpanKeys.target))
+            case "divineName": attribute = Attribute.divineName
+            default: attribute = nil
+            }
+            if let attribute { self.span = Span(start: start, length: length, attribute: attribute) } else { self.span = nil }
         }
     }
 
@@ -325,33 +462,8 @@ extension ScriptureText {
     }
 }
 
-// Skip's transpiler synthesises Codable only for enums with raw values, so the model's Codable (a convenience of the iOS side) is
-// compiled out of the transpiled build.
+// The attribute's own Codable is Swift's synthesised one, kept for iOS code that encodes an attribute alone; Skip synthesises Codable
+// only for enums with raw values. A span in JSON is written flat instead (`Span`), on both platforms.
 #if !SKIP
-extension ScriptureText: Codable {
-    private enum CodingKeys: String, CodingKey { case text, spans, verses, notes, words, identity }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(text: try container.decode(String.self, forKey: .text),
-                  spans: try container.decode([Span].self, forKey: .spans),
-                  verses: try container.decode([VerseRange].self, forKey: .verses),
-                  notes: try container.decode([Note].self, forKey: .notes),
-                  words: try container.decode([WordAnchor].self, forKey: .words),
-                  identity: try container.decodeIfPresent(PassageIdentity.self, forKey: .identity))
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(text, forKey: .text)
-        try container.encode(spans, forKey: .spans)
-        try container.encode(verses, forKey: .verses)
-        try container.encode(notes, forKey: .notes)
-        try container.encode(words, forKey: .words)
-        try container.encodeIfPresent(identity, forKey: .identity)
-    }
-}
-extension ScriptureText.Span: Codable {}
-
 extension ScriptureText.Attribute: Codable {}
 #endif

@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
 //
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 import XCTest
 import Foundation
@@ -136,6 +136,112 @@ final class EncodedTextTests: XCTestCase {
         check("decoded", try everyDigest(), try expected("decoded"))
     }
 
+    // MARK: Another provider (0.4.1)
+
+    private static let noProblems: [String] = []
+
+    /// Every fixture the library made keeps the rules a provider is held to (`validationProblems()`), in both languages.
+    func testEveryFixtureKeepsTheRules() throws {
+        for name in Self.fixtures {
+            XCTAssertEqual(try decoded(name).validationProblems(), Self.noProblems, name)
+        }
+    }
+
+    /// Every fixture, written as JSON and read back, is the same model, every field, in both languages: JSON is on Android too.
+    func testEveryFixtureComesBackFromJSON() throws {
+        for name in Self.fixtures {
+            let model = try decoded(name)
+            let back = try ScriptureText(json: try model.json())
+            XCTAssertEqual(fullDigest(name, back), fullDigest(name, model), name)
+            XCTAssertEqual(back, model, name)
+        }
+    }
+
+    /// The model `provider_example.json` holds, built by hand: what a provider that knows nothing of encoded text writes.
+    private func providerExample() -> ScriptureText {
+        let lexical = LexicalData(strongs: [StrongsNumber(language: StrongsNumber.Language.hebrew, number: 7225)],
+                                  morphology: [MorphologyCode(scheme: MorphologyCode.Scheme.oshm, code: "HR/Ncfsa")])
+        let spans: [ScriptureText.Span] = [
+            ScriptureText.Span(start: 0, length: 17, attribute: ScriptureText.Attribute.block(ParagraphRole.s1)),
+            ScriptureText.Span(start: 18, length: 1, attribute: ScriptureText.Attribute.verseNumber(1)),
+            ScriptureText.Span(start: 20, length: 2, attribute: ScriptureText.Attribute.word(lexical)),
+            ScriptureText.Span(start: 37, length: 4, attribute: ScriptureText.Attribute.divineName),
+            ScriptureText.Span(start: 47, length: 1, attribute: ScriptureText.Attribute.footnote(id: "n1")),
+            ScriptureText.Span(start: 49, length: 3, attribute: ScriptureText.Attribute.verseNumber(2)),
+            ScriptureText.Span(start: 53, length: 18, attribute: ScriptureText.Attribute.redLetter),
+            ScriptureText.Span(start: 73, length: 8, attribute: ScriptureText.Attribute.link(target: "John.1.1")),
+        ]
+        let verses: [ScriptureText.VerseRange] = [
+            ScriptureText.VerseRange(verse: 1, start: 18, length: 30),
+            ScriptureText.VerseRange(verse: 2, start: 49, length: 33, lastVerse: 3),
+        ]
+        let words: [ScriptureText.WordAnchor] = [
+            ScriptureText.WordAnchor(verse: 1, index: 0, start: 20, length: 2),
+            ScriptureText.WordAnchor(verse: 1, index: 1, start: 23, length: 3),
+            ScriptureText.WordAnchor(verse: 1, index: 2, start: 27, length: 9),
+            ScriptureText.WordAnchor(verse: 1, index: 3, start: 37, length: 4),
+            ScriptureText.WordAnchor(verse: 1, index: 4, start: 42, length: 5),
+        ]
+        return ScriptureText(text: "A Psalm of 𝔇avid\n1 In the beginning LORD spoke* 2-3 Let there be light. John 1:1.",
+                             spans: spans, verses: verses, notes: [ScriptureText.Note(id: "n1", text: "Or, said.")], words: words,
+                             identity: PassageIdentity(work: "EXAMPLE", versification: "KJV", book: "Ps", chapter: 1))
+    }
+
+    /// A provider's JSON, written by hand with only what it needs (a note with no kind or references, a verse with no label, a span
+    /// of a kind no reader knows), reads as the model it describes, in both languages, and keeps the rules. The unknown span is left
+    /// out; a tap on the word finds its Strong's number.
+    func testAProvidersJSONReadsAsTheModelItDescribes() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "provider_example", withExtension: "json"))
+        let model = try ScriptureText(json: try Data(contentsOf: url))
+        let expected = providerExample()
+        XCTAssertEqual(fullDigest("provider", model), fullDigest("provider", expected))
+        XCTAssertEqual(model, expected)
+        XCTAssertEqual(model.validationProblems(), Self.noProblems)
+        XCTAssertEqual(model.tapTarget(atUTF16Offset: 21)?.lexicalData?.strongs.first?.display, "H7225")
+        XCTAssertEqual(model.verseRange(containing: 3)?.displayNumber, "2-3")
+    }
+
+    /// Only `text` is required.
+    func testTheSmallestJSONIsText() throws {
+        let data = try XCTUnwrap("{\"text\": \"In the beginning\"}".data(using: String.Encoding.utf8))
+        let model = try ScriptureText(json: data)
+        XCTAssertEqual(model, ScriptureText(text: "In the beginning"))
+        XCTAssertEqual(model.validationProblems(), Self.noProblems)
+    }
+
+    /// A text that breaks each rule is told so, the same in both languages.
+    func testEachBrokenRuleIsNamed() throws {
+        let text = "𝔇a b\nc"   // 𝔇 is two UTF-16 units (0 and 1); a 2, space 3, b 4, line end 5, c 6
+        let spans: [ScriptureText.Span] = [
+            ScriptureText.Span(start: 1, length: 2, attribute: ScriptureText.Attribute.bold),
+            ScriptureText.Span(start: 3, length: 1, attribute: ScriptureText.Attribute.block(ParagraphRole.s1)),
+            ScriptureText.Span(start: 6, length: 1, attribute: ScriptureText.Attribute.verseNumber(2)),
+            ScriptureText.Span(start: 5, length: 9, attribute: ScriptureText.Attribute.footnote(id: "x")),
+        ]
+        let verses: [ScriptureText.VerseRange] = [
+            ScriptureText.VerseRange(verse: 1, start: 2, length: 3),
+            ScriptureText.VerseRange(verse: 2, start: 4, length: 3),
+        ]
+        let words: [ScriptureText.WordAnchor] = [
+            ScriptureText.WordAnchor(verse: 1, index: 1, start: 2, length: 1),
+            ScriptureText.WordAnchor(verse: 2, index: 0, start: 2, length: 1),
+        ]
+        let model = ScriptureText(text: text, spans: spans, verses: verses, notes: [ScriptureText.Note(id: "n", text: "a"),
+                                  ScriptureText.Note(id: "n", text: "b")], words: words)
+        XCTAssertEqual(model.validationProblems(), [
+            "note n: the id is used twice",
+            "span 0 (bold): splits a character's two UTF-16 units",
+            "span 1 (block): does not cover whole lines",
+            "span 2 (footnote): ends at 14, past the text's 7 UTF-16 units",
+            "span 2 (footnote): no note has the id x",
+            "span 3 (verseNumber 2): not at the start of a range of verse 2",
+            "verse 2: starts at 4, inside the verse before it (which ends at 5)",
+            "word 1 of verse 1: expected index 0, counting the verse's words from 0",
+            "word 0 of verse 2: starts at 2, inside the word before it (which ends at 3)",
+            "word 0 of verse 2: at 2, not inside a range of verse 2",
+        ])
+    }
+
     /// Whether reading the bytes throws (Skip has no `XCTAssertThrowsError`).
     private func throwsOnReading(_ data: Data) -> Bool {
         do {
@@ -180,7 +286,7 @@ final class EncodedTextTests: XCTestCase {
         XCTAssertEqual(painted.count, 1)
         if painted.count == 1 {
             let words = try XCTUnwrap(model.substring(utf16Start: painted[0].start, length: painted[0].length))
-            XCTAssertTrue(words.hasPrefix("Thy word is a lamp"), words)
+            XCTAssertTrue(words.hasPrefix("105Thy word is a lamp"), words)   // the number with its text (0.4.1)
         }
 
         let copied = try XCTUnwrap(model.copiedText(verse: 105))
