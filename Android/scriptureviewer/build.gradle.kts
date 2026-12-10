@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "scripture.viewer"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         minSdk = 28
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

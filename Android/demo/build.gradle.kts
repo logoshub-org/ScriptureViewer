@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "scripture.viewer.demo"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "scripture.viewer.demo"
         minSdk = 28

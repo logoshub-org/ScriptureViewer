@@ -42,7 +42,7 @@ jobs:
         with:
           gradle-version: "9.9.1"   # the version the Kotlin tests were run with locally
       - name: Android SDK platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
       # The Kotlin parity tests (Transpile/README.md): each test target runs as Swift and, through Skip, as Kotlin on an Android
       # runtime on the JVM; the Kotlin results must match the Swift ones. (The viewer's instrumented tests need an emulator, which
       # these runners cannot run: they are the next job, on Linux.)
@@ -66,7 +66,7 @@ jobs:
           distribution: temurin
           java-version: "21"   # Robolectric needs Java 21 for Android SDK 36 (the Kotlin tests run on it)
       - name: Android SDK platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
       - name: Enable KVM group perms
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
