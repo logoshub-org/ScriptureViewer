@@ -22,8 +22,9 @@ repository.
 ## Larger, restricted data
 
 Until 0.3.3 some tests ran over more modules than can be committed (the corpus tests, `SCRIPTURE_CORPUS_DIR` and the
-like). They left with the parsers: the library checks every chapter and entry of a local corpus against 0.3.3 instead
-(eBiblia's `crates/ebtext/tools/parity_encoded.sh`).
+like). They left with the parsers: the library checks every chapter and entry of a local corpus instead, against its
+accepted reading, established from 0.3.3 (eBiblia's `docs/ARCHITECTURE.md` §8), and this package's decoder against it
+(eBiblia's `crates/ebtext/tools/parity_decoder.sh`).
 
 Each folder is a SWORD module root (`mods.d/<name>.conf` and `modules/…`), so a folder can also be given to a SWORD
 library for a real-SWORD test.

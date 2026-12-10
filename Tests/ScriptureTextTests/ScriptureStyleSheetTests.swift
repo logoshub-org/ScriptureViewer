@@ -26,7 +26,7 @@ struct ScriptureStyleSheetTests {
         #expect(levels == levels.sorted() && Set(levels).count == 4)
         #expect(sheet.block(for: .q1).firstLineIndent < sheet.block(for: .q2).firstLineIndent)
         #expect(sheet.block(for: .qr).alignment == .trailing)
-        #expect(sheet.block(for: .mt).alignment == .center)
+        #expect(sheet.block(for: .mt1).alignment == .center)
         #expect(sheet.block(for: .s1).bold)
     }
 
@@ -96,14 +96,69 @@ struct ScriptureStyleSheetTests {
         #expect(blocks[1].spaceBefore == 0)
     }
 
-    @Test func everyHeadingRoleIsLeftAlignedAndBoldLikeTheLegacyWebView() {
-        for role in [ParagraphRole.cl, .ms, .mr, .s1, .r, .d, .qa] {   // only the book title (mt) is centred
+    @Test func everyHeadingRoleIsLeftAlignedLikeTheLegacyWebView() {
+        for role in [ParagraphRole.cl, .ms1, .mr, .s1, .r, .d, .qa] {   // only the book titles (mt1…) are centred
             let block = ScriptureStyleSheet.classic.block(for: role)
             #expect(block.alignment == .leading, "\(role)")
             #expect(block.bold || block.italic, "\(role)")
         }
         #expect(ScriptureStyleSheet.classic.block(for: .mr).bold)
         #expect(ScriptureStyleSheet.classic.block(for: .r).bold)
+    }
+
+    /// The heading levels look different from each other (0.5.0): the book's title larger than a major section, a major section
+    /// larger than a section, a second-level section bold italic beside the first's bold and the third's italic; a psalm's title is
+    /// italic, part of the psalm rather than a heading.
+    @Test func theHeadingLevelsAreToldApart() {
+        let sheet = ScriptureStyleSheet.classic
+        #expect(sheet.block(for: .mt1).sizeScale > sheet.block(for: .ms1).sizeScale)
+        #expect(sheet.block(for: .ms1).sizeScale > sheet.block(for: .s1).sizeScale)
+        let (s1, s2, s3) = (sheet.block(for: .s1), sheet.block(for: .s2), sheet.block(for: .s3))
+        #expect(s1.bold && !s1.italic)
+        #expect(s2.bold && s2.italic)
+        #expect(!s3.bold && s3.italic)
+        #expect(sheet.block(for: .d).italic && !sheet.block(for: .d).bold)
+    }
+
+    /// A sheet saved before 0.5.0: its roles `mt`, `ms` and `io` are `mt1`, `ms1` and `io1`, and superscript and ruby take their
+    /// defaults.
+    @Test func aSheetSavedBefore050StillLoads() throws {
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ScriptureStyleSheet.classic)) as? [String: Any])
+        object.removeValue(forKey: "superscript")
+        object.removeValue(forKey: "rubyScale")
+        var blocks = try #require(object["blocks"] as? [String: Any])
+        let centred = try #require(blocks["pc"])
+        for (old, new) in [("mt", "mt1"), ("ms", "ms1"), ("io", "io1")] {
+            blocks[old] = centred
+            blocks.removeValue(forKey: new)
+        }
+        object["blocks"] = blocks
+        let sheet = try JSONDecoder().decode(ScriptureStyleSheet.self, from: JSONSerialization.data(withJSONObject: object))
+        for role in [ParagraphRole.mt1, .ms1, .io1] { #expect(sheet.block(for: role).alignment == .center, "\(role)") }
+        #expect(sheet.superscript == ScriptureStyleSheet.defaultSuperscript)
+        #expect(sheet.rubyScale == 0.5)
+    }
+
+    /// Where both are there, the numbered name wins.
+    @Test func aNumberedRoleNameWinsOverItsOldName() throws {
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ScriptureStyleSheet.classic)) as? [String: Any])
+        var blocks = try #require(object["blocks"] as? [String: Any])
+        blocks["mt"] = blocks["pr"]
+        object["blocks"] = blocks
+        let sheet = try JSONDecoder().decode(ScriptureStyleSheet.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(sheet == .classic)
+    }
+
+    /// USFM 3's distinguishing traits (USFM 3.0.11's style sheet), as the classic sheet takes them.
+    @Test func theNewRolesLookAsUSFMSays() {
+        let sheet = ScriptureStyleSheet.classic
+        #expect(sheet.block(for: .pc).alignment == .center && sheet.block(for: .qc).alignment == .center)
+        #expect(sheet.block(for: .pr).alignment == .trailing && sheet.block(for: .cls).alignment == .trailing)
+        let indents = [ParagraphRole.pi1, .pi2, .pi3].map { sheet.block(for: $0).firstLineIndent }
+        #expect(indents == [1, 2, 3])
+        #expect(sheet.block(for: .ph1).firstLineIndent < sheet.block(for: .ph1).wrapIndent)   // hanging
+        #expect(sheet.block(for: .m) == ScriptureStyleSheet.Block())
+        #expect(sheet.block(for: .s3).italic && sheet.block(for: .iq1).italic)
     }
 
     @Test func aSheetSavedWithoutSpaceAfterOrDivineNameScaleStillLoads() throws {
@@ -131,7 +186,7 @@ struct ScriptureStyleSheetTests {
 
 extension ScriptureStyleSheetTests {
     @Test func aWrappedLineOfPoetryOrAListIsFlushWithItsFirstLine() {
-        for role in [ParagraphRole.q1, .q2, .q3, .q4, .li1, .li2] {
+        for role in [ParagraphRole.q1, .q2, .q3, .q4, .qm1, .qm2, .qm3, .li1, .li2, .li3, .li4, .lim1, .io1, .iq1] {
             let block = ScriptureStyleSheet.classic.block(for: role)
             #expect(block.wrapIndent == block.firstLineIndent, "\(role)")
         }

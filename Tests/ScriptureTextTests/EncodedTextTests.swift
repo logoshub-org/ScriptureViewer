@@ -22,7 +22,8 @@ final class EncodedTextTests: XCTestCase {
 	}
 
 	func testEveryFixtureDecodesInTheModelsOrder() throws {
-		for name in ["chapter_basic", "psalm119_default", "psalm119_markers", "psalm119_lines", "tfg_matt1", "usfm_kjv_john3"] {
+		for name in ["chapter_basic", "psalm119_default", "psalm119_markers", "psalm119_lines", "tfg_matt1", "usfm_kjv_john3",
+		             "usfm_roles"] {
 			let text = try ScriptureText(encoded: try fixture(name))
 			XCTAssertFalse(text.text.isEmpty, name)
 			XCTAssertTrue(ScriptureText.isOrdered(text.spans), name)
@@ -66,9 +67,12 @@ final class EncodedTextTests: XCTestCase {
 		let good = try fixture("chapter_basic")
 		XCTAssertThrowsError(try ScriptureText(encoded: Data())) { XCTAssertTrue("\($0)".contains("not encoded text")) }
 		XCTAssertThrowsError(try ScriptureText(encoded: Data("EBTX".utf8)))
+		var earlier = good
+		earlier[4] = 1
+		XCTAssertThrowsError(try ScriptureText(encoded: earlier)) { XCTAssertTrue("\($0)".contains("version 1")) }
 		var later = good
-		later[4] = 2
-		XCTAssertThrowsError(try ScriptureText(encoded: later)) { XCTAssertTrue("\($0)".contains("version 2")) }
+		later[4] = 3
+		XCTAssertThrowsError(try ScriptureText(encoded: later)) { XCTAssertTrue("\($0)".contains("version 3")) }
 		// cut anywhere, it throws rather than read past the end
 		for cut in stride(from: 16, to: good.count, by: 7) {
 			XCTAssertThrowsError(try ScriptureText(encoded: good.prefix(cut)), "cut at \(cut)")

@@ -170,17 +170,18 @@ final class ScriptureTextStylerTests: XCTestCase {
 }
 
 extension ScriptureTextStylerTests {
-	/// Chapter and psalm titles from raw OSIS are styled by role: the legacy web view
-	/// shows both as bold paragraphs.
-	func testRawOSISTitlesAreBold() {
+	/// Chapter and psalm titles from raw OSIS are styled by role: the chapter's title bold, as the legacy web view showed it;
+	/// the psalm's title italic (0.5.0: it is the psalm's own text, not a heading).
+	func testRawOSISTitlesAreStyledByRole() {
 		// <title type="chapter">PSALM 23.</title><title type="psalm" canonical="true">A Psalm of David.</title> before verse 1
 		let model = ChapterFixture.encoded("psalm23_titles")
 		let styled = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
-		for (needle, label) in [("PSALM 23.", "chapter title"), ("A Psalm of David.", "psalm title")] {
+		for (needle, label, trait) in [("PSALM 23.", "chapter title", UIFontDescriptor.SymbolicTraits.traitBold),
+		                               ("A Psalm of David.", "psalm title", .traitItalic)] {
 			let at = (styled.string as NSString).range(of: needle).location
 			XCTAssertNotEqual(at, NSNotFound, label)
 			let font = styled.attribute(.font, at: at, effectiveRange: nil) as? UIFont
-			XCTAssertTrue(font?.fontDescriptor.symbolicTraits.contains(.traitBold) == true, "\(label) is not bold: \(String(describing: font))")
+			XCTAssertTrue(font?.fontDescriptor.symbolicTraits.contains(trait) == true, "\(label): \(String(describing: font))")
 		}
 	}
 }
@@ -249,4 +250,53 @@ extension ScriptureTextStylerTests {
 		XCTAssertEqual(LinkUnderline.inset(width: 8, fontSize: 40), 1.6, accuracy: 0.001)
 	}
 }
+extension ScriptureTextStylerTests {
+	/// USFM 3's roles, superscript and ruby (0.5.0), from an invented USFM chapter the library parsed: the roles take the classic
+	/// sheet's look, superscript is raised and smaller in the text's own colour, and a ruby base carries its gloss, drawn over it, with
+	/// room made above its paragraph's lines; its own look is unchanged.
+	func testUSFMRolesSuperscriptAndRuby() throws {
+		let model = ChapterFixture.encoded("usfm_roles")
+		let theme = ScriptureTextTheme()
+		let styled = ScriptureTextStyler().attributedString(for: model, theme: theme)
+		let text = styled.string as NSString
+		func paragraph(_ needle: String) -> NSParagraphStyle? {
+			styled.attribute(.paragraphStyle, at: text.range(of: needle).location, effectiveRange: nil) as? NSParagraphStyle
+		}
+		XCTAssertEqual(paragraph("A centred inscription")?.alignment, .center)
+		XCTAssertEqual(paragraph("A refrain on the right")?.alignment, .right)
+		let hanging = try XCTUnwrap(paragraph("A hanging paragraph"))
+		XCTAssertLessThan(hanging.firstLineHeadIndent, hanging.headIndent, "\\ph1 hangs")
+
+		let st = text.range(of: "st day").location
+		let body = try XCTUnwrap(styled.attribute(.font, at: st - 2, effectiveRange: nil) as? UIFont)
+		let raised = try XCTUnwrap(styled.attribute(.font, at: st, effectiveRange: nil) as? UIFont)
+		XCTAssertLessThan(raised.pointSize, body.pointSize)
+		XCTAssertGreaterThan(styled.attribute(.baselineOffset, at: st, effectiveRange: nil) as? CGFloat ?? 0, 0)
+		XCTAssertEqual(styled.attribute(.foregroundColor, at: st, effectiveRange: nil) as? UIColor,
+		               styled.attribute(.foregroundColor, at: st - 2, effectiveRange: nil) as? UIColor, "the text's own colour")
+
+		for (base, gloss) in [("漢", "hàn"), ("字", "zì")] {
+			let at = text.range(of: base).location
+			let value = styled.attribute(ScriptureTextStyler.rubyGloss, at: at, effectiveRange: nil) as? ScriptureTextStyler.RubyGloss
+			XCTAssertEqual(value?.text, gloss)
+			XCTAssertEqual(value?.scale, 0.5)
+		}
+		let plain = try XCTUnwrap(paragraph("A centred inscription"))
+		let ruby = try XCTUnwrap(paragraph("An indented paragraph"))
+		XCTAssertGreaterThan(ruby.lineSpacing, plain.lineSpacing, "room for the glosses between lines")
+		XCTAssertGreaterThan(ruby.paragraphSpacingBefore, 0, "and above the first")
+
+		// each gloss is centred over its base, above the line, and in the base's colour
+		let range = text.paragraphRange(for: text.range(of: "漢"))
+		let glosses = RubyGlossDrawing.glosses(in: styled, range: range, baseline: 40) { CGFloat($0 * 10) }
+		XCTAssertEqual(glosses.map(\.text.string), ["hàn", "zì"])
+		for (index, base) in ["漢", "字"].enumerated() {
+			let at = text.range(of: base).location
+			let width = glosses[index].text.size().width
+			XCTAssertEqual(glosses[index].at.x + width / 2, CGFloat(at * 10) + 5, accuracy: 0.001)
+			XCTAssertLessThan(glosses[index].at.y, 40 - body.ascender)
+		}
+	}
+}
+
 #endif

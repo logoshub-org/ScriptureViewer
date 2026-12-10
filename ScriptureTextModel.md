@@ -61,7 +61,7 @@ notes:  (none in this verse)
 - **`text`** is plain: no markup, no styling. Paragraphs are separated by `\n`.
 - **`spans`** label ranges of `text` with what they *are*: a verse number, red letter, small text, bold, italic, a Strong's or
   morphology marker, a word with its lemma, a footnote marker, a link, a block with a paragraph role (heading, poetry line), the
-  divine name.
+  divine name, superscript, a ruby base with its gloss.
 - **`verses`** say where each verse (or bridge, `1-2`, or part, `14a`) lies in `text`.
 - **`words`** anchor every word of canonical text to *(verse, index)*.
 - **`notes`** hold footnote and cross-reference bodies; only their marker is in `text`.
@@ -258,9 +258,10 @@ is a whole example, read the same in Swift and in Kotlin.
 
 | Span `kind` | Its value | |
 |---|---|---|
-| `block` | `role` | A `ParagraphRole` by its USFM name: `mt`, `cl`, `ms`, `mr`, `s1`, `s2`, `r`, `d`, `qa`, `sp`, `q1`–`q4`, `qr`, `li1`, `li2`, `ip`, `io`. |
+| `block` | `role` | A `ParagraphRole` by its USFM name (below). A role this reader does not know gives no span: the text shows as an ordinary paragraph. `mt`, `ms` and `io`, the names before 0.5.0, read as `mt1`, `ms1` and `io1`. |
 | `verseNumber` | `verse` | The verse number the marker shows. |
-| `redLetter`, `small`, `bold`, `italic`, `divineName` | none | |
+| `redLetter`, `small`, `bold`, `italic`, `divineName`, `superscript` | none | |
+| `ruby` | `gloss` | The gloss set over the span's text, its base. |
 | `strongs` | `number` | A visible Strong's marker's number: `{"language": "greek" or "hebrew", "number": 7225, "suffix": "a"}`; `language` and `suffix` may be left out. |
 | `morph` | `code` | A visible morphology marker's code: `{"scheme": "robinson", "code": "N-NSF", "language": "He"}`. The scheme by name: `robinson`, `oshm`, `packard`, `strongMorph`, `unfoldingWord`, or any other name; `""` or left out for none. `language` may be left out. |
 | `word` | `lexical` | What the word carries: `{"strongs": [...], "morphology": [...], "unrecognised": ["lemma.TR:και"]}`, each list may be left out, and `lexical` too. |
@@ -274,6 +275,20 @@ is a whole example, read the same in Swift and in Kotlin.
 | note | `id`, `text`; `references` (OSIS references, none if left out), `kind` (`footnote`, the default, or `crossReference`) |
 | identity | `work`, `versification`, `book` (an OSIS id), `chapter` (left out for content that is not a chapter) |
 
+**Paragraph roles (0.5.0).** A role is named after the USFM 3 marker that makes it, with its number where USFM numbers it, and an
+ordinary paragraph (`\p`) has none. Titles and headings: `mt1`–`mt4`, `mte1`, `mte2`, `cl`, `cd`, `ms1`–`ms3`, `mr`, `s1`–`s4`, `sr`,
+`r`, `d`, `sp`, `qa`. Paragraphs: `m`, `pi1`–`pi3`, `mi`, `pc`, `pr`, `po`, `cls`, `pmo`, `pm`, `pmc`, `pmr`, `ph1`–`ph3`, `lit`.
+Poetry: `q1`–`q4`, `qc`, `qr`, `qm1`–`qm3`, `qd`. Lists: `li1`–`li4`, `lim1`–`lim4`, `lh`, `lf`. Introductions: `imt1`–`imt4`,
+`imte1`, `imte2`, `is1`, `is2`, `iot`, `io1`–`io4`, `ip`, `ipi`, `im`, `imi`, `ipq`, `imq`, `ipr`, `iq1`–`iq3`, `ili1`, `ili2`, `iex`.
+The headings, titles and introductions are not canonical (`ParagraphRole.isCanonical`); `d`, a psalm's title, is. The classic style
+sheet gives each its look, from USFM 3's own style sheet (USFM 3.0.11, `usfm_sb.sty`): centred, right-aligned, indented by its level,
+hanging, italic. A sheet saved before 0.5.0 still loads: its `mt`, `ms` and `io` are `mt1`, `ms1` and `io1`, and the sheet's
+`superscript` (raised text's look, in the text's own colour) and `rubyScale` (a gloss's size, half its base's) take their defaults.
+
+**Superscript and ruby (0.5.0).** Superscript is drawn raised and smaller, in the colour of the text around it. A ruby gloss is drawn
+centred over its base, in the base's colour, at `rubyScale` of its size; the lines of a paragraph with ruby are set further apart, and
+its first line lower, to make room for it. The base's own look is unchanged, so a reader that knows no ruby shows the base alone.
+
 Before 0.4.1 the model's JSON was Swift's synthesised form, on iOS only; JSON written by 0.4.0 does not read in 0.4.1 (nothing saved
 it). Encoded text is smaller and quicker to read than JSON; JSON is easier to write and to read by eye.
 
@@ -282,13 +297,13 @@ it). Encoded text is smaller and quicker to read than JSON; JSON is easier to wr
 From 0.4.0 the package parses nothing. A provider parses a module's markup (eBiblia: OSIS, GBF, ThML, TEI, plain text, USFM),
 presents it for the reader's options, and hands the host the result as bytes; the host passes the bytes to
 `ScriptureText(encoded:)`, which reads them into the model field for field. The package and the provider do not depend on each other:
-this layout is the contract between them. Version 1, little-endian, every section at a multiple of 8 bytes from the start, read in
+this layout is the contract between them. Version 2 (0.5.0; version 1 was 0.4's, and is not read), little-endian, every section at a multiple of 8 bytes from the start, read in
 place (on Android the decoder reads the Kotlin byte array the host has, with no copy). `EBTX`, the format's tag, is only its name:
 any provider may write it.
 
 | Part | Contents |
 |---|---|
-| Header (16 bytes) | `EBTX`; the version (u16, 1); flags (u16, 0); the number of sections (u32); 0 (u32). Then per section: its id, its offset from the start and its length in bytes (three u32). |
+| Header (16 bytes) | `EBTX`; the version (u16, 2); flags (u16, 0); the number of sections (u32); 0 (u32). Then per section: its id, its offset from the start and its length in bytes (three u32). |
 | TEXT (1) | The text, UTF-16LE: the unit every offset counts. |
 | SPANS (2) | The count, then four columns of that many: start, length, value (u32 each), kind (u16). |
 | VERSES (3) | The count, then per verse five u32: verse, start, length, the last verse of a bridge (0 for none), the label (a string, or NONE). |
@@ -299,19 +314,23 @@ any provider may write it.
 | REFS (8) | The count, then string indexes: the notes' references. |
 | IDENTITY (9) | When the text has one: work, versification, book (strings), chapter (NONE for none). |
 
-NONE is 0xFFFFFFFF. Span kinds and their values: 1 block (the role's number: 0 `mt`, 1 `cl`, 2 `ms`, 3 `mr`, 4 `s1`, 5 `s2`, 6 `r`,
-7 `d`, 8 `qa`, 9 `sp`, 10 `q1`, 11 `q2`, 12 `q3`, 13 `q4`, 14 `qr`, 15 `li1`, 16 `li2`, 17 `ip`, 18 `io`), 2 verse number (the verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's marker (a number of LEX), 8 morphology marker (a code of LEX),
-9 word (a datum of LEX), 10 footnote (its id), 11 link (its target), 12 divine name.
+NONE is 0xFFFFFFFF. Span kinds and their values: 1 block (the role's USFM name, a string: see JSON's roles above), 2 verse number (the
+verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's marker (a number of LEX), 8 morphology marker (a code of LEX), 9 word (a
+datum of LEX), 10 footnote (its id), 11 link (its target), 12 divine name, 13 superscript, 14 ruby (its gloss, a string). A role is
+stored by name so that a provider can add one without the readers moving in step.
 
 **What a reader does with what it does not know.** It skips a section whose id it does not know, and reads a section it needs and does
-not find as empty. It leaves out a span of a kind it does not know, so its text shows plain. It refuses a later version, bytes that do
+not find as empty. It leaves out a span of a kind it does not know, so its text shows plain, and a block of a role it does not know,
+so its text shows as an ordinary paragraph. It refuses any other version, bytes that do
 not start `EBTX`, and any count, offset or index that points outside the bytes (`EncodedTextError`): it never reads past the end.
 
 **How it is checked.** The Kotlin parity tests decode the library's Psalm 119 (three sets of options) and compare it with the digests
 0.3.3's own parser wrote, unchanged; and every fixture's model, every field, in Swift and in Kotlin. The iOS styler's golden file, made
 from 0.3.3's parse of the invented chapter, is unchanged against the library's. In the library, every chapter and entry of the local
-corpus and of 17 USFM Bibles, encoded by the library and decoded here, equals 0.3.3's parse and presentation (its
-`tools/parity_encoded.sh`). Decoding Psalm 119 with every marker takes about 2 ms (the Mac, and Kotlin on the JVM); on the Android
+corpus and of its USFM Bibles, encoded by the library and decoded here, was checked equal to 0.3.3's parse and
+presentation, last for 0.5.0 with the new detail mapped back; the library's reading was then accepted in place of
+0.3.3's (eBiblia's `docs/ARCHITECTURE.md` §8). This decoder is checked against that reading over the whole corpus by
+eBiblia's `crates/ebtext/tools/parity_decoder.sh`. The 0.5.0 fixture `usfm_roles` (an invented USFM chapter) holds USFM 3's roles, superscript and ruby. Decoding Psalm 119 with every marker takes about 2 ms (the Mac, and Kotlin on the JVM); on the Android
 emulator, 25 ms the first time in a process and 2 to 3 ms after.
 
 ## Typed Strong's numbers and morphology (0.3.0)

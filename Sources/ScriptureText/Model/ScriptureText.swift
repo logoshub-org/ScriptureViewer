@@ -65,7 +65,7 @@ public struct ScriptureText: Equatable, Sendable, Codable {
         self.identity = identity
     }
 
-    /// A text from encoded text (version 1): the bytes a host's library makes of a chapter or entry it has parsed and presented
+    /// A text from encoded text (version 2): the bytes a host's library makes of a chapter or entry it has parsed and presented
     /// for the reader's options (`EncodedText.swift` has the layout). Throws `EncodedTextError` for bytes that are not encoded
     /// text, of a later version, or cut short.
     public init(encoded data: Data) throws {
@@ -213,13 +213,16 @@ public struct ScriptureText: Equatable, Sendable, Codable {
             case .link(let target):
                 let value: String = target
                 try container.encode(value, forKey: SpanKeys.target)
+            case .ruby(let gloss):
+                let value: String = gloss
+                try container.encode(value, forKey: SpanKeys.gloss)
             default: break
             }
         }
     }
 
     /// A span's keys in JSON.
-    enum SpanKeys: String, CodingKey { case start, length, kind, role, verse, number, code, lexical, id, target }
+    enum SpanKeys: String, CodingKey { case start, length, kind, role, verse, number, code, lexical, id, target, gloss }
 
     /// A span as read from JSON, nil for a kind this reader does not know.
     struct SpanEntry: Decodable {
@@ -233,7 +236,9 @@ public struct ScriptureText: Equatable, Sendable, Codable {
             self.kind = try container.decode(String.self, forKey: SpanKeys.kind)
             var attribute: Attribute? = nil
             switch kind {
-            case "block": attribute = Attribute.block(try container.decode(ParagraphRole.self, forKey: SpanKeys.role))
+            case "block":
+                // A role this reader does not know is an ordinary paragraph: no span.
+                if let role = ParagraphRole.named(try container.decode(String.self, forKey: SpanKeys.role)) { attribute = Attribute.block(role) }
             case "verseNumber": attribute = Attribute.verseNumber(try container.decode(Int.self, forKey: SpanKeys.verse))
             case "redLetter": attribute = Attribute.redLetter
             case "small": attribute = Attribute.small
@@ -245,6 +250,8 @@ public struct ScriptureText: Equatable, Sendable, Codable {
             case "footnote": attribute = Attribute.footnote(id: try container.decode(String.self, forKey: SpanKeys.id))
             case "link": attribute = Attribute.link(target: try container.decode(String.self, forKey: SpanKeys.target))
             case "divineName": attribute = Attribute.divineName
+            case "superscript": attribute = Attribute.superscript
+            case "ruby": attribute = Attribute.ruby(gloss: try container.decode(String.self, forKey: SpanKeys.gloss))
             default: attribute = nil
             }
             if let attribute { self.span = Span(start: start, length: length, attribute: attribute) } else { self.span = nil }
@@ -271,6 +278,10 @@ public struct ScriptureText: Equatable, Sendable, Codable {
         case link(target: String)
         /// OSIS `<divineName>` — the divine name, conventionally small caps.
         case divineName
+        /// Raised text (USFM `\sup`, OSIS `<hi type="super">`): an ordinal's ending, a footnote's number in the text.
+        case superscript
+        /// Base text with a gloss set over it (USFM `\rb`): how to read the base, e.g. a Chinese character's pinyin.
+        case ruby(gloss: String)
     }
 
     /// One verse of the text, or a bridge of several (USFM `\v 1-2`, plan D48, Track V2). `verse` is the first verse

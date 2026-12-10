@@ -113,11 +113,18 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
     /// The divine name is set as a full-size first letter followed by smaller capitals
     /// (LORD); this is the size of the smaller letters, as a multiple of the body size.
     public var divineNameScale: Double
+    /// Raised text in the text itself (`superscript`): its colour is the text's own.
+    public var superscript: Superscript
+    /// The size of a ruby gloss, set over its base text, as a multiple of the base's size.
+    public var rubyScale: Double
 
     public init(blocks: [ParagraphRole: Block], lineHeight: Double, verseNumber: Superscript,
                 lexicalMarker: Superscript, footnoteMarker: Superscript, smallScale: Double,
-                divineNameScale: Double = 0.85) {
+                divineNameScale: Double = 0.85, superscript: Superscript = ScriptureStyleSheet.defaultSuperscript,
+                rubyScale: Double = 0.5) {
         self.divineNameScale = divineNameScale
+        self.superscript = superscript
+        self.rubyScale = rubyScale
         self.blocks = blocks
         self.lineHeight = lineHeight
         self.verseNumber = verseNumber
@@ -126,6 +133,9 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
         self.smallScale = smallScale
     }
 
+    /// Raised text's look when a sheet gives none: a verse number's size and raise.
+    public static let defaultSuperscript = Superscript(sizeScale: 0.7, raise: 0.33, italic: false, color: .text)
+
     public func block(for role: ParagraphRole) -> Block {
         blocks[role] ?? Block()
     }
@@ -133,7 +143,9 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
     // MARK: Presets
 
     /// PocketSword's look: the legacy CSS contract (superscript verse numbers
-    /// at 70%, gray italic Strong's, bold headings at 1.1 / 1.05 / 1.0 em)
+    /// at 70%, gray italic Strong's, bold headings), with the heading levels
+    /// set apart as USFM 3 sets them (0.5.0: book title 1.3 em, major section
+    /// 1.15, section 1.0; second-level sections bold italic, psalm titles italic)
     /// plus role rules informed by ethnosdev/scripture's USFM defaults
     /// (plan §11): poetry is indented by its level and wraps flush with its
     /// first line (a hanging indent made long lines look misplaced),
@@ -147,28 +159,101 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
             b.spaceAfter = heading
             return b
         }
+        // The roles 0.4 had keep their look. The others (0.5.0) take their distinguishing traits from USFM 3's own style sheet
+        // (USFM 3.0.11, `usfm_sb.sty`: centred, right-aligned, indented, hanging, italic) in this sheet's terms: an indent level
+        // is 1 em, headings are left-aligned with a margin above and below, and only the book's titles are centred.
         let blocks: [ParagraphRole: Block] = [
-            .mt: titled(Block(sizeScale: 1.1, bold: true, alignment: .center, spaceBefore: heading)),
+            // Titles and headings
+            .mt1: titled(Block(sizeScale: 1.3, bold: true, alignment: .center, spaceBefore: heading)),
+            .mt2: titled(Block(sizeScale: 1.05, italic: true, alignment: .center, spaceBefore: heading)),
+            .mt3: titled(Block(sizeScale: 1.05, bold: true, alignment: .center, spaceBefore: heading)),
+            .mt4: titled(Block(alignment: .center, spaceBefore: heading)),
+            .mte1: titled(Block(sizeScale: 1.3, bold: true, alignment: .center, spaceBefore: heading)),
+            .mte2: titled(Block(sizeScale: 1.05, italic: true, alignment: .center, spaceBefore: heading)),
             .cl: titled(Block(sizeScale: 1.05, bold: true, spaceBefore: heading)),
-            .ms: titled(Block(sizeScale: 1.05, bold: true, spaceBefore: heading)),
+            .cd: titled(Block(italic: true, spaceBefore: heading)),
+            .ms1: titled(Block(sizeScale: 1.15, bold: true, spaceBefore: heading)),
+            .ms2: titled(Block(bold: true, spaceBefore: heading)),
+            .ms3: titled(Block(italic: true, spaceBefore: heading)),
             // The legacy web view sets every heading bold and left-aligned, scope and parallel lines included.
             .mr: Block(bold: true),
             .s1: titled(Block(bold: true, spaceBefore: heading)),
-            .s2: titled(Block(italic: true, spaceBefore: heading)),
+            .s2: titled(Block(bold: true, italic: true, spaceBefore: heading)),
+            .s3: Block(italic: true, spaceBefore: heading / 2, spaceAfter: heading / 2),
+            .s4: Block(italic: true),
+            .sr: Block(bold: true),
             .r: Block(bold: true),
-            // A psalm's superscription: bold like every heading in the legacy web view.
-            .d: titled(Block(bold: true, spaceBefore: heading)),
-            .qa: titled(Block(bold: true, spaceBefore: heading)),   // legacy: left, like every heading
+            // A psalm's superscription is the psalm's own text, not a heading: italic, as USFM 3 and most printed Bibles set it.
+            .d: titled(Block(italic: true, spaceBefore: heading)),
             .sp: titled(Block(italic: true, spaceBefore: heading)),
+            .qa: titled(Block(bold: true, spaceBefore: heading)),   // legacy: left, like every heading
+            // Paragraphs; an ordinary one has no role, no indent and no rule
+            .m: Block(),
+            .pi1: Block(firstLineIndent: 1, wrapIndent: 1),
+            .pi2: Block(firstLineIndent: 2, wrapIndent: 2),
+            .pi3: Block(firstLineIndent: 3, wrapIndent: 3),
+            .mi: Block(firstLineIndent: 1, wrapIndent: 1),
+            .pc: Block(alignment: .center),
+            .pr: Block(alignment: .trailing),
+            .po: Block(spaceBefore: heading / 2, spaceAfter: heading / 2),
+            .cls: Block(alignment: .trailing),
+            .pmo: Block(firstLineIndent: 1, wrapIndent: 1),
+            .pm: Block(firstLineIndent: 1, wrapIndent: 1),
+            .pmc: Block(firstLineIndent: 1, wrapIndent: 1),
+            .pmr: Block(alignment: .trailing),
+            .ph1: Block(firstLineIndent: 0, wrapIndent: 1),
+            .ph2: Block(firstLineIndent: 1, wrapIndent: 2),
+            .ph3: Block(firstLineIndent: 2, wrapIndent: 3),
+            .lit: Block(bold: true, alignment: .trailing),
+            // Poetry: indented by its level, wrapping flush with its first line
             .q1: Block(firstLineIndent: 1, wrapIndent: 1),
             .q2: Block(firstLineIndent: 2, wrapIndent: 2),
             .q3: Block(firstLineIndent: 3, wrapIndent: 3),
             .q4: Block(firstLineIndent: 4, wrapIndent: 4),
+            .qc: Block(alignment: .center),
             .qr: Block(italic: true, alignment: .trailing),
+            .qm1: Block(firstLineIndent: 2, wrapIndent: 2),
+            .qm2: Block(firstLineIndent: 3, wrapIndent: 3),
+            .qm3: Block(firstLineIndent: 4, wrapIndent: 4),
+            .qd: Block(italic: true, firstLineIndent: 1, wrapIndent: 1),
+            // Lists
             .li1: Block(firstLineIndent: 1, wrapIndent: 1),
             .li2: Block(firstLineIndent: 2, wrapIndent: 2),
+            .li3: Block(firstLineIndent: 3, wrapIndent: 3),
+            .li4: Block(firstLineIndent: 4, wrapIndent: 4),
+            .lim1: Block(firstLineIndent: 2, wrapIndent: 2),
+            .lim2: Block(firstLineIndent: 3, wrapIndent: 3),
+            .lim3: Block(firstLineIndent: 4, wrapIndent: 4),
+            .lim4: Block(firstLineIndent: 5, wrapIndent: 5),
+            .lh: Block(),
+            .lf: Block(),
+            // Introductions
+            .imt1: titled(Block(sizeScale: 1.05, bold: true, alignment: .center, spaceBefore: heading)),
+            .imt2: titled(Block(italic: true, alignment: .center, spaceBefore: heading)),
+            .imt3: titled(Block(bold: true, alignment: .center, spaceBefore: heading)),
+            .imt4: titled(Block(italic: true, alignment: .center, spaceBefore: heading)),
+            .imte1: titled(Block(sizeScale: 1.05, bold: true, alignment: .center, spaceBefore: heading)),
+            .imte2: titled(Block(italic: true, alignment: .center, spaceBefore: heading)),
+            .is1: titled(Block(bold: true, spaceBefore: heading)),
+            .is2: titled(Block(italic: true, spaceBefore: heading)),
+            .iot: titled(Block(bold: true, spaceBefore: heading)),
+            .io1: Block(firstLineIndent: 1, wrapIndent: 1),
+            .io2: Block(firstLineIndent: 2, wrapIndent: 2),
+            .io3: Block(firstLineIndent: 3, wrapIndent: 3),
+            .io4: Block(firstLineIndent: 4, wrapIndent: 4),
             .ip: Block(),
-            .io: Block(firstLineIndent: 1, wrapIndent: 1),
+            .ipi: Block(firstLineIndent: 1, wrapIndent: 1),
+            .im: Block(),
+            .imi: Block(firstLineIndent: 1, wrapIndent: 1),
+            .ipq: Block(italic: true, firstLineIndent: 1, wrapIndent: 1),
+            .imq: Block(italic: true, firstLineIndent: 1, wrapIndent: 1),
+            .ipr: Block(italic: true, alignment: .trailing),
+            .iq1: Block(italic: true, firstLineIndent: 1, wrapIndent: 1),
+            .iq2: Block(italic: true, firstLineIndent: 2, wrapIndent: 2),
+            .iq3: Block(italic: true, firstLineIndent: 3, wrapIndent: 3),
+            .ili1: Block(firstLineIndent: 1, wrapIndent: 1),
+            .ili2: Block(firstLineIndent: 2, wrapIndent: 2),
+            .iex: Block(spaceBefore: heading / 2, spaceAfter: heading / 2),
         ]
         return ScriptureStyleSheet(
             blocks: blocks,
@@ -184,16 +269,18 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
     // MARK: Codable (roles are keyed by their USFM names)
 
     private enum CodingKeys: String, CodingKey {
-        case blocks, lineHeight, verseNumber, lexicalMarker, footnoteMarker, smallScale, divineNameScale
+        case blocks, lineHeight, verseNumber, lexicalMarker, footnoteMarker, smallScale, divineNameScale, superscript, rubyScale
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let raw = try c.decode([String: Block].self, forKey: .blocks)
-        // Unknown role names are ignored, so a newer sheet still loads in an older reader.
+        // Unknown role names are ignored, so a newer sheet still loads in an older reader; a sheet saved before 0.5.0 names
+        // `mt`, `ms` and `io`, which are `mt1`, `ms1` and `io1` now (a numbered name, when both are there, wins).
         var decoded: [ParagraphRole: Block] = [:]
         for (key, value) in raw {
-            if let role = ParagraphRole(rawValue: key) { decoded[role] = value }
+            guard let role = ParagraphRole.named(key) else { continue }
+            if role.rawValue == key || decoded[role] == nil { decoded[role] = value }
         }
         blocks = decoded
         lineHeight = try c.decode(Double.self, forKey: .lineHeight)
@@ -202,6 +289,8 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
         footnoteMarker = try c.decode(Superscript.self, forKey: .footnoteMarker)
         smallScale = try c.decode(Double.self, forKey: .smallScale)
         divineNameScale = try c.decodeIfPresent(Double.self, forKey: .divineNameScale) ?? 0.85
+        superscript = try c.decodeIfPresent(Superscript.self, forKey: .superscript) ?? ScriptureStyleSheet.defaultSuperscript
+        rubyScale = try c.decodeIfPresent(Double.self, forKey: .rubyScale) ?? 0.5
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -213,6 +302,8 @@ public struct ScriptureStyleSheet: Equatable, Sendable, Codable {
         try c.encode(footnoteMarker, forKey: .footnoteMarker)
         try c.encode(smallScale, forKey: .smallScale)
         try c.encode(divineNameScale, forKey: .divineNameScale)
+        try c.encode(superscript, forKey: .superscript)
+        try c.encode(rubyScale, forKey: .rubyScale)
     }
 }
 

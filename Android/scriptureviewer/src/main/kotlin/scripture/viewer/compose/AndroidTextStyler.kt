@@ -121,6 +121,17 @@ internal object ScriptureTextStyler {
                 }
                 // Not a URLSpan: the view finds the tap and the host decides what a link does.
                 is ScriptureText.Attribute.LinkCase -> result.set(ForegroundColorSpan(theme.linkColor), start, end)
+                // Raised and smaller, in the colour of the text it is in (red in the words of Christ) unless the sheet names one.
+                is ScriptureText.Attribute.SuperscriptCase -> {
+                    val style = sheet.superscript
+                    val colour = if (style.color == ScriptureStyleSheet.ColorRole.text) null else theme.color(style.color)
+                    result.set(RaisedSpan(theme.sizePx(style.sizeScale), theme.emPx(style.raise), colour, style.italic), start, end)
+                }
+                // The gloss is drawn by the view, over its base, in the room this span makes above the base's lines.
+                is ScriptureText.Attribute.RubyCase -> {
+                    val gloss = (span.attribute as ScriptureText.Attribute.RubyCase).gloss
+                    result.set(RubySpan(gloss, theme.sizePx(sheet.rubyScale).toFloat()), start, end)
+                }
             }
         }
         return result
@@ -159,6 +170,22 @@ internal class RaisedSpan(val sizePx: Int, val raisePx: Int, val colour: Int?, v
             if (!slanted.isItalic) paint.textSkewX = -0.25f
             paint.typeface = slanted
         }
+    }
+}
+
+/**
+ * Base text with a ruby gloss over it (0.5.0). It changes nothing of the base's look: `ReaderTextView` draws the gloss, centred over
+ * the base, in the base's colour; the span makes room for it above each line it is on.
+ */
+internal class RubySpan(val gloss: String, val glossPx: Float) : CharacterStyle(), LineHeightSpan {
+    override fun updateDrawState(paint: TextPaint) {}
+
+    /** The gloss's height and a little space under it: what each line with a gloss gains above. */
+    val room: Int get() = (glossPx * 1.2f).roundToInt()
+
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        fm.ascent -= room
+        if (fm.top > fm.ascent) fm.top = fm.ascent
     }
 }
 

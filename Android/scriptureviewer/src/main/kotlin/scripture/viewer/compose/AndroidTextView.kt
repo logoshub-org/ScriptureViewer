@@ -1079,6 +1079,7 @@ internal class ReaderTextView(context: Context) : TextView(context) {
     override fun getTextDirectionHeuristic(): TextDirectionHeuristic = paragraphDirection ?: super.getTextDirectionHeuristic()
 
     private val underlinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
     /** The text, then the underlines of the words shown as links (`LinkUnderlineSpan`) on the lines being drawn. */
     override fun onDraw(canvas: Canvas) {
@@ -1092,6 +1093,48 @@ internal class ReaderTextView(context: Context) : TextView(context) {
             underlinePaint.color = colour
             canvas.drawRect(rect, underlinePaint)
         }
+        for (gloss in rubyGlosses(first, last)) {
+            glossPaint.color = gloss.colour
+            glossPaint.textSize = gloss.sizePx
+            canvas.drawText(gloss.text, gloss.x, gloss.baseline, glossPaint)
+        }
+    }
+
+    /** A ruby gloss as drawn: its text, its size, the middle of its base and its baseline in the view's coordinates, its colour. */
+    internal class Gloss(val text: String, val sizePx: Float, val x: Float, val baseline: Float, val colour: Int)
+
+    /**
+     * The ruby glosses on lines `first` to `last` (0.5.0): for each part of a base on a line, its gloss centred over it, just above the
+     * base's letters, in the room `RubySpan` makes there, and in the base's colour (faded with it round a verse in focus).
+     */
+    internal fun rubyGlosses(first: Int, last: Int): List<Gloss> {
+        val layout = layout ?: return emptyList()
+        val text = text as? Spanned ?: return emptyList()
+        if (layout.lineCount == 0 || last < first) return emptyList()
+        val spans = text.getSpans(layout.getLineStart(first), layout.getLineEnd(last), RubySpan::class.java)
+        if (spans.isEmpty()) return emptyList()
+        val result = ArrayList<Gloss>()
+        for (span in spans) {
+            val spanStart = text.getSpanStart(span)
+            val spanEnd = text.getSpanEnd(span)
+            for (line in max(layout.getLineForOffset(spanStart), first)..min(layout.getLineForOffset(spanEnd - 1), last)) {
+                val start = max(spanStart, layout.getLineStart(line))
+                val end = min(spanEnd, layout.getLineEnd(line))
+                if (end <= start) continue
+                val a = layout.getPrimaryHorizontal(start)
+                val b = if (end < layout.getLineEnd(line) || end == text.length) layout.getPrimaryHorizontal(end)
+                        else layout.getPrimaryHorizontal(end - 1) + layout.paint.measureText(text, end - 1, end)
+                val colours = text.getSpans(start, start + 1, android.text.style.ForegroundColorSpan::class.java)
+                    .filter { it !is HighlightTextSpan }
+                var colour = colours.lastOrNull()?.foregroundColor ?: currentTextColor
+                if (text.getSpans(start, start + 1, DimSpan::class.java).isNotEmpty()) {
+                    colour = (colour and 0x00FFFFFF) or (((colour ushr 24) * ScriptureTextTheme.dimmedAlpha).roundToInt() shl 24)
+                }
+                val baseline = totalPaddingTop + layout.getLineBaseline(line) + layout.paint.fontMetrics.ascent - span.glossPx * 0.2f
+                result.add(Gloss(span.gloss, span.glossPx, totalPaddingLeft + (a + b) / 2, baseline, colour))
+            }
+        }
+        return result
     }
 
     /**

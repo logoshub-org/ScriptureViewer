@@ -27,6 +27,26 @@ package struct ScriptureTextStyler {
 	package static let scriptureLink = NSAttributedString.Key("scriptureLink")
 	/// A word drawn as a link: the colour of its underline, which `LinkUnderlineFragment` draws short of each end (0.3.1).
 	package static let linkUnderline = NSAttributedString.Key("scriptureLinkUnderline")
+	/// Base text with a gloss over it (`ruby`, 0.5.0): its `RubyGloss`, which `LinkUnderlineFragment` draws above the line.
+	package static let rubyGloss = NSAttributedString.Key("scriptureRubyGloss")
+
+	/// A ruby gloss: its text, and its size as a multiple of its base's.
+	package final class RubyGloss: NSObject {
+		package let text: String
+		package let scale: CGFloat
+
+		package init(text: String, scale: CGFloat) {
+			self.text = text
+			self.scale = scale
+		}
+
+		override package func isEqual(_ object: Any?) -> Bool {
+			guard let other = object as? RubyGloss else { return false }
+			return other.text == text && other.scale == scale
+		}
+
+		override package var hash: Int { text.hashValue }
+	}
 
 	package func attributedString(for scripture: ScriptureText, theme: ScriptureTextTheme) -> NSAttributedString {
 		let result = NSMutableAttributedString(string: scripture.text, attributes: [
@@ -112,6 +132,19 @@ package struct ScriptureTextStyler {
 			case .divineName:
 				setDivineNameSize(in: result, range: range, theme: theme)
 
+			case .superscript:
+				// Raised and smaller, in the colour of the text it is in (red in the words of Christ) unless the sheet names one.
+				let style = theme.styleSheet.superscript
+				setFontSize(theme.fontSize(for: style), in: result, range: range)
+				if style.italic { addTraits(.traitItalic, to: result, range: range) }
+				result.addAttribute(.baselineOffset, value: theme.baselineOffset(for: style), range: range)
+				if style.color != .text { result.addAttribute(.foregroundColor, value: theme.color(for: style.color), range: range) }
+
+			case .ruby(let gloss):
+				let scale = CGFloat(theme.styleSheet.rubyScale)
+				result.addAttribute(Self.rubyGloss, value: RubyGloss(text: gloss, scale: scale), range: range)
+				makeRoomForRuby(in: result, range: range, height: theme.fontSize * scale * 1.2)
+
 			case .link(let target):
 				// Not NSAttributedString's `.link`: UITextView would open the URL itself. The view
 				// finds the tap and the host decides (D58); this key records the target for tests
@@ -122,6 +155,23 @@ package struct ScriptureTextStyler {
 		}
 		return result
 	}
+
+	/// A gloss is drawn above its line, so the lines of its paragraph are set that much further apart, and the first that much
+	/// lower.
+	private func makeRoomForRuby(in text: NSMutableAttributedString, range: NSRange, height: CGFloat) {
+		let paragraph = (text.string as NSString).paragraphRange(for: range)
+		guard text.attribute(Self.rubyRoom, at: paragraph.location, effectiveRange: nil) == nil else { return }
+		text.enumerateAttribute(.paragraphStyle, in: paragraph, options: []) { value, subrange, _ in
+			guard let style = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle else { return }
+			style.lineSpacing += height
+			style.paragraphSpacingBefore += height
+			text.addAttribute(.paragraphStyle, value: style, range: subrange)
+		}
+		text.addAttribute(Self.rubyRoom, value: true, range: paragraph)
+	}
+
+	/// A paragraph already given room for its glosses.
+	private static let rubyRoom = NSAttributedString.Key("scriptureRubyRoom")
 
 	// MARK: Font helpers (trait- and size-preserving)
 

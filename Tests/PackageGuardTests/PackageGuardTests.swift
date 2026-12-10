@@ -33,9 +33,10 @@ final class PackageGuardTests: XCTestCase {
 	/// The same for the whole package: the viewer, its SwiftUI wrapper and the model. 811 in 0.3.3, with the parsers, the module source,
 	/// the versifications and the search; 465 in 0.4.0, when they moved to the host's library and the package reads encoded text; 478 in
 	/// 0.4.1, with JSON on both platforms (`init(json:)`, `json()`, and the hand-written Codable of the text, its notes and spans, and
-	/// the lexical values) and `validationProblems()`, for a provider of text.
+	/// the lexical values) and `validationProblems()`, for a provider of text; 482 in 0.5.0, with the style sheet's `superscript`,
+	/// `rubyScale` and `defaultSuperscript`, and `ParagraphRole.named` (a role by its name, old names included).
 	func testThePackagesPublicSurfaceHasNotGrown() throws {
-		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 478)
+		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 482)
 	}
 
 	/// The lines that declare something `public`, comments aside.

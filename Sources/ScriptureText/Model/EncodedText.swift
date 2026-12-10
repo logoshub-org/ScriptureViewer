@@ -5,7 +5,7 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
-// Encoded text, version 1 (0.4.0): a `ScriptureText` as bytes, as the host's library makes them. The library parses a module's
+// Encoded text, version 2 (0.5.0; version 1 was 0.4.0's): a `ScriptureText` as bytes, as the host's library makes them. The library parses a module's
 // markup and presents it for the reader's options; this reads its bytes into the model, field for field
 // (`ScriptureText(encoded:)`). The package and the library do not depend on each other: the host passes the bytes from one to
 // the other. The layout (ScriptureTextModel.md, "Encoded text"):
@@ -16,9 +16,10 @@
 //   empty.
 // - TEXT (1): the text, UTF-16LE.
 // - SPANS (2): the count, then four columns: start, length, value (u32 each), kind (u16). Kinds: 1 block (value: the role's
-//   number, `EncodedText.roles`), 2 verse number (the verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's (a number of
-//   LEX), 8 morphology (a code of LEX), 9 word (a datum of LEX), 10 footnote (its id, a string), 11 link (its target, a string),
-//   12 divine name. A span of a kind not known is left out: its text shows plain.
+//   name, a string: `ParagraphRole`'s raw value), 2 verse number (the verse), 3 red letter, 4 small, 5 bold, 6 italic, 7 Strong's
+//   (a number of LEX), 8 morphology (a code of LEX), 9 word (a datum of LEX), 10 footnote (its id, a string), 11 link (its
+//   target, a string), 12 divine name, 13 superscript, 14 ruby (its gloss, a string). A span of a kind not known is left out:
+//   its text shows plain; a role not known is an ordinary paragraph (no span).
 // - VERSES (3): the count, then five u32 each: verse, start, length, the last verse of a bridge (0: none), label (a string or
 //   NONE).
 // - NOTES (4): the count, then five u32 each: id, text (strings), kind (0 footnote, 1 cross reference), its references (first and
@@ -137,14 +138,7 @@ final class EncodedBytes {
 /// A `ScriptureText`'s parts as encoded text gives them (`ScriptureText(encoded:)`).
 struct EncodedText {
     /// The version this reader reads.
-    static let version = 1
-
-    /// The paragraph roles by their number in the encoding.
-    static let roles: [ParagraphRole] = [
-        ParagraphRole.mt, ParagraphRole.cl, ParagraphRole.ms, ParagraphRole.mr, ParagraphRole.s1, ParagraphRole.s2, ParagraphRole.r,
-        ParagraphRole.d, ParagraphRole.qa, ParagraphRole.sp, ParagraphRole.q1, ParagraphRole.q2, ParagraphRole.q3, ParagraphRole.q4,
-        ParagraphRole.qr, ParagraphRole.li1, ParagraphRole.li2, ParagraphRole.ip, ParagraphRole.io,
-    ]
+    static let version = 2
 
     var text = ""
     var spans: [ScriptureText.Span] = []
@@ -329,8 +323,8 @@ struct EncodedText {
                 var attribute: ScriptureText.Attribute? = nil
                 switch kind {
                 case 1:
-                    if value < 0 || value >= roles.count { throw corrupt("a paragraph role that is not there") }
-                    attribute = ScriptureText.Attribute.block(roles[value])
+                    // a role this reader does not know: an ordinary paragraph
+                    if let role = ParagraphRole(rawValue: try string(strings, value)) { attribute = ScriptureText.Attribute.block(role) }
                 case 2: attribute = ScriptureText.Attribute.verseNumber(value)
                 case 3: attribute = ScriptureText.Attribute.redLetter
                 case 4: attribute = ScriptureText.Attribute.small
@@ -348,6 +342,8 @@ struct EncodedText {
                 case 10: attribute = ScriptureText.Attribute.footnote(id: try string(strings, value))
                 case 11: attribute = ScriptureText.Attribute.link(target: try string(strings, value))
                 case 12: attribute = ScriptureText.Attribute.divineName
+                case 13: attribute = ScriptureText.Attribute.superscript
+                case 14: attribute = ScriptureText.Attribute.ruby(gloss: try string(strings, value))
                 default: attribute = nil   // a kind this reader does not know: its text shows plain
                 }
                 if let attribute {

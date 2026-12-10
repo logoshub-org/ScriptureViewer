@@ -20,8 +20,7 @@ import ScriptureText
 /// visually consistent during migration.
 ///
 /// This is a plain value type with no knowledge of the app: build one directly in tests, or let the host read its own
-/// preferences into one (the app does this in `ScriptureThemePreferences.swift`, which is GPL; this file touches no
-/// SWORD or app code, so it can move into the Apache-2.0 viewer package, plan §13).
+/// preferences into one (the app does this in `ScriptureThemePreferences.swift`); this file touches no app code.
 public struct ScriptureTextTheme {
 
 	// MARK: - Defaults

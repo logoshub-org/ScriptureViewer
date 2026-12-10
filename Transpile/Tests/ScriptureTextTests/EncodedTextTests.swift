@@ -11,8 +11,8 @@ import ScriptureText
 
 /// Encoded text read into the model (0.4.0), as Swift on macOS and, transpiled, as Kotlin. The fixtures were made by the host's
 /// library from public-domain text and our own (eBiblia's `encoded_fixtures` example): the KJV's Psalm 119 three ways, the Fourfold
-/// Gospel's Matthew 1 (a GBF commentary, with notes), John 3 from eBible.org's KJV 2006 in USFM with every option on, and a small
-/// invented chapter with one of everything.
+/// Gospel's Matthew 1 (a GBF commentary, with notes), John 3 from eBible.org's KJV 2006 in USFM with every option on, a small
+/// invented chapter with one of everything, and an invented USFM chapter with USFM 3's roles, superscript and ruby (0.5.0).
 final class EncodedTextTests: XCTestCase {
 
     private func fixture(_ name: String) throws -> Data {
@@ -30,7 +30,7 @@ final class EncodedTextTests: XCTestCase {
     }
 
     private static let fixtures: [String] = ["chapter_basic", "psalm119_default", "psalm119_markers", "psalm119_lines", "tfg_matt1",
-                                             "usfm_kjv_john3"]
+                                             "usfm_kjv_john3", "usfm_roles"]
 
     private func describe(_ attribute: ScriptureText.Attribute) -> String {
         switch attribute {
@@ -46,6 +46,8 @@ final class EncodedTextTests: XCTestCase {
         case .footnote(let id): return "footnote:" + id
         case .link(let target): return "link:" + target
         case .divineName: return "divineName"
+        case .superscript: return "superscript"
+        case .ruby(let gloss): return "ruby:" + gloss
         }
     }
 
@@ -134,6 +136,26 @@ final class EncodedTextTests: XCTestCase {
     /// Every fixture decodes to the same model in Swift and in Kotlin: every field of every span, verse, word and note.
     func testEveryFixtureDecodesTheSame() throws {
         check("decoded", try everyDigest(), try expected("decoded"))
+    }
+
+    /// Encoded text version 2 (0.5.0): a role by its name, superscript and ruby, the same in both languages.
+    func testUSFMRolesSuperscriptAndRuby() throws {
+        let model = try decoded("usfm_roles")
+        var roles: [String] = []
+        var styles: [String] = []
+        for span in model.spans {
+            let text = model.substring(utf16Start: span.start, length: span.length) ?? ""
+            switch span.attribute {
+            case .block(let role): roles.append(role.rawValue)
+            case .superscript: styles.append("superscript " + text)
+            case .ruby(let gloss): styles.append("ruby " + text + " " + gloss)
+            case .bold: styles.append("bold " + text)
+            case .italic: styles.append("italic " + text)
+            default: break
+            }
+        }
+        XCTAssertEqual(roles, ["ms1", "s1", "s2", "s3", "q1", "q2", "qc", "m", "pi1", "pc", "pr", "li1", "li2", "li3", "ph1"])
+        XCTAssertEqual(styles, ["superscript st", "ruby 漢 hàn", "ruby 字 zì", "bold both bold and italic", "italic both bold and italic"])
     }
 
     // MARK: Another provider (0.4.1)
@@ -252,17 +274,19 @@ final class EncodedTextTests: XCTestCase {
         }
     }
 
-    /// Bytes that are not encoded text, of a later version, or cut short anywhere throw; nothing is read past the end.
+    /// Bytes that are not encoded text, of an earlier or a later version, or cut short anywhere throw; nothing is read past the end.
     func testWhatIsNotEncodedTextThrows() throws {
         let good = try fixture("chapter_basic")
         XCTAssertFalse(throwsOnReading(good))
         XCTAssertTrue(throwsOnReading(Data()))
         XCTAssertTrue(throwsOnReading(try XCTUnwrap("not encoded text at all".data(using: String.Encoding.utf8))))
-        var later = good.subdata(in: 0..<4)
-        later.append(try XCTUnwrap("\u{0002}\u{0000}".data(using: String.Encoding.utf8)))
-        later.append(good.subdata(in: 6..<good.count))
-        XCTAssertEqual(later.count, good.count)
-        XCTAssertTrue(throwsOnReading(later))
+        for version in ["\u{0001}\u{0000}", "\u{0003}\u{0000}"] {
+            var other = good.subdata(in: 0..<4)
+            other.append(try XCTUnwrap(version.data(using: String.Encoding.utf8)))
+            other.append(good.subdata(in: 6..<good.count))
+            XCTAssertEqual(other.count, good.count)
+            XCTAssertTrue(throwsOnReading(other))
+        }
         var cut = 16
         while cut < good.count {
             XCTAssertTrue(throwsOnReading(good.subdata(in: 0..<cut)), "cut at " + String(cut))

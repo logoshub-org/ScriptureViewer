@@ -53,7 +53,10 @@ import scripture.viewer.sample.SampleChapter
 class DemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { DemoScreen() }
+        // To look at another chapter: adb push x.ebtx /sdcard/Android/data/<package>/files/ and start the activity with
+        // --es file x.ebtx (the visual check of a change to the text model). Psalm 119 otherwise.
+        val file = intent.getStringExtra("file")?.let { java.io.File(getExternalFilesDir(null), it) }
+        setContent { DemoScreen(file) }
     }
 }
 
@@ -61,7 +64,7 @@ private val topBarHeight = 56.dp
 private val bottomBarHeight = 44.dp
 
 @Composable
-fun DemoScreen() {
+fun DemoScreen(file: java.io.File? = null) {
     val assets = LocalContext.current.assets
     var markers by remember { mutableStateOf(false) }
     var night by remember { mutableStateOf(false) }
@@ -71,7 +74,9 @@ fun DemoScreen() {
     var status by remember { mutableStateOf("Tap a verse number or a word; select text; scroll.") }
     val controller = remember { ScriptureViewerController() }
 
-    val text = remember(markers) { SampleChapter.psalm119(assets, markers = markers) }
+    val text = remember(markers) {
+        file?.let { SampleChapter.decode(it.readBytes()) } ?: SampleChapter.psalm119(assets, markers = markers)
+    }
     val theme = remember(night) { ScriptureViewerTheme(nightMode = night) }
     val highlights = remember(search, bookmarks) {
         ScriptureHighlights(

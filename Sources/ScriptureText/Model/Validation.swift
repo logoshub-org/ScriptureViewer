@@ -134,6 +134,8 @@ extension ScriptureText {
         case .footnote: return "footnote"
         case .link: return "link"
         case .divineName: return "divineName"
+        case .superscript: return "superscript"
+        case .ruby: return "ruby"
         }
     }
 }

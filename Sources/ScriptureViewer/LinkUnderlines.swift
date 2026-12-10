@@ -54,11 +54,52 @@ enum LinkUnderline {
 	}
 }
 
-/// A paragraph's layout that draws the link underlines of its lines after its text.
+/// A ruby gloss over its base text (0.5.0): the styler marks the base with `ScriptureTextStyler.rubyGloss` and gives its paragraph
+/// room above each line; `LinkUnderlineFragment` draws the gloss there, centred over the base, in the base's colour.
+enum RubyGlossDrawing {
+
+	/// The glosses over one line: for each run marked with a gloss, the gloss styled and the point to draw it at, in the line's own
+	/// coordinates (x along the line, y down from the line's top; `baseline` is the baseline's offset below it).
+	static func glosses(in line: NSAttributedString, range: NSRange, baseline: CGFloat,
+	                    location: (Int) -> CGFloat) -> [(text: NSAttributedString, at: CGPoint)] {
+		var result: [(text: NSAttributedString, at: CGPoint)] = []
+		line.enumerateAttribute(ScriptureTextStyler.rubyGloss, in: range) { value, run, _ in
+			guard let gloss = value as? ScriptureTextStyler.RubyGloss, run.length > 0 else { return }
+			let font = line.attribute(.font, at: run.location, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: 17)
+			let colour = line.attribute(.foregroundColor, at: run.location, effectiveRange: nil) as? UIColor ?? UIColor.label
+			let text = NSAttributedString(string: gloss.text, attributes: [
+				.font: font.withSize(font.pointSize * gloss.scale),
+				.foregroundColor: colour,
+			])
+			let size = text.size()
+			let start = location(run.location)
+			let end = location(NSMaxRange(run))
+			let middle = (start + end) / 2
+			result.append((text, CGPoint(x: middle - size.width / 2, y: baseline - font.ascender - size.height)))
+		}
+		return result
+	}
+}
+
+/// A paragraph's layout that draws the link underlines of its lines after its text, and the ruby glosses over them.
 final class LinkUnderlineFragment: NSTextLayoutFragment {
 
 	override func draw(at point: CGPoint, in context: CGContext) {
 		super.draw(at: point, in: context)
+		UIGraphicsPushContext(context)
+		defer { UIGraphicsPopContext() }
+		for line in textLineFragments {
+			let string = line.attributedString
+			let range = line.characterRange
+			guard range.length > 0, NSMaxRange(range) <= string.length else { continue }
+			let bounds = line.typographicBounds
+			let glosses = RubyGlossDrawing.glosses(in: string, range: range, baseline: line.glyphOrigin.y) {
+				line.locationForCharacter(at: $0).x
+			}
+			for gloss in glosses {
+				gloss.text.draw(at: CGPoint(x: point.x + bounds.minX + gloss.at.x, y: point.y + bounds.minY + gloss.at.y))
+			}
+		}
 		for line in textLineFragments {
 			let string = line.attributedString
 			let range = line.characterRange
@@ -74,10 +115,19 @@ final class LinkUnderlineFragment: NSTextLayoutFragment {
 		}
 	}
 
-	/// The lines sit in the descender's space; this keeps them inside what is redrawn even on a line without descenders.
+	/// The lines sit in the descender's space; this keeps them inside what is redrawn even on a line without descenders. A
+	/// paragraph with ruby also draws above its first line, in the room the styler left there.
 	override var renderingSurfaceBounds: CGRect {
-		let base = super.renderingSurfaceBounds
-		return base.insetBy(dx: 0, dy: -4)
+		let base = super.renderingSurfaceBounds.insetBy(dx: 0, dy: -4)
+		guard let paragraph = (textElement as? NSTextParagraph)?.attributedString, paragraph.length > 0 else { return base }
+		var tallest: CGFloat = 0
+		paragraph.enumerateAttribute(ScriptureTextStyler.rubyGloss, in: NSRange(location: 0, length: paragraph.length)) { value, run, _ in
+			guard let gloss = value as? ScriptureTextStyler.RubyGloss else { return }
+			let font = paragraph.attribute(.font, at: run.location, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: 17)
+			tallest = max(tallest, font.lineHeight * gloss.scale + font.lineHeight)
+		}
+		guard tallest > 0 else { return base }
+		return CGRect(x: base.minX, y: base.minY - tallest, width: base.width, height: base.height + tallest)
 	}
 }
 
