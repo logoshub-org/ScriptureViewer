@@ -42,7 +42,7 @@ The only characters in `text` besides the words are ones the reader sees on scre
 In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and add the **ScriptureViewer** library.
 
 ```swift
-.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.5.0")
+.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.5.1")
 ```
 
 Requires iOS 17. On Android, the same package serves an app built with [Skip](https://skip.dev) (the `ScriptureViewerSkipUI`

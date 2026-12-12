@@ -9,7 +9,8 @@
 // things that mean nothing on a clipboard: footnote and cross-reference letters, Strong's and morphology markers,
 // and U+2060 word joiners that keep a note letter on its word. Copying from the model drops those, keeps verse
 // numbers as plain numbers set apart by a space ("1 In the beginning … 2 And the earth"), and says which verses
-// the text came from, so the host can add a reference line.
+// the text came from and whether it takes in a verse number, so the host can add a reference line: the viewers add one
+// only to text with a verse number, so a word or phrase copied alone is copied as it is.
 
 extension ScriptureText {
 
@@ -17,10 +18,14 @@ extension ScriptureText {
         public var text: String
         /// The first and last verse the copied text touches, or nil for text with no verses (a dictionary entry).
         public var verses: ClosedRange<Int>?
+        /// Whether the copied range takes in a verse number, or part of one: the viewers put the reference line above such
+        /// text only.
+        public var takesInVerseNumber: Bool
 
-        public init(text: String, verses: ClosedRange<Int>?) {
+        public init(text: String, verses: ClosedRange<Int>?, takesInVerseNumber: Bool = false) {
             self.text = text
             self.verses = verses
+            self.takesInVerseNumber = takesInVerseNumber
         }
     }
 
@@ -82,7 +87,7 @@ extension ScriptureText {
 
         let touched = verses.filter { $0.length > 0 && $0.start < upper && $0.start + $0.length > lower }
         let range = touched.map(\.verse).min().flatMap { first in touched.map(\.endVerse).max().map { first...$0 } }
-        return CopiedText(text: cleaned, verses: range)
+        return CopiedText(text: cleaned, verses: range, takesInVerseNumber: !numberStarts.isEmpty)
     }
 
     /// One whole verse, as copied, or nil when the text has no such verse. A verse of a bridge copies the bridge; a

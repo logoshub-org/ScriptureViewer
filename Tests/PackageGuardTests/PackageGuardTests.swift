@@ -34,9 +34,10 @@ final class PackageGuardTests: XCTestCase {
 	/// the versifications and the search; 465 in 0.4.0, when they moved to the host's library and the package reads encoded text; 478 in
 	/// 0.4.1, with JSON on both platforms (`init(json:)`, `json()`, and the hand-written Codable of the text, its notes and spans, and
 	/// the lexical values) and `validationProblems()`, for a provider of text; 482 in 0.5.0, with the style sheet's `superscript`,
-	/// `rubyScale` and `defaultSuperscript`, and `ParagraphRole.named` (a role by its name, old names included).
+	/// `rubyScale` and `defaultSuperscript`, and `ParagraphRole.named` (a role by its name, old names included); 483 in 0.5.1, with
+	/// `CopiedText.takesInVerseNumber` (the reference line only above copied text with a verse number).
 	func testThePackagesPublicSurfaceHasNotGrown() throws {
-		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 482)
+		XCTAssertLessThanOrEqual(try publicDeclarations(in: "Sources"), 483)
 	}
 
 	/// The lines that declare something `public`, comments aside.

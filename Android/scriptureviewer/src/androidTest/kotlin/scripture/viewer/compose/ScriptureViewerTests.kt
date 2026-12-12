@@ -622,9 +622,9 @@ class ScriptureViewerTests {
         // The system's Copy is in the same menu (the host's item does not close it).
         if (!menuItem(device, "Copy")) fail("the system's Copy is not in the selection menu; on screen: ${labelsOnScreen(device)}")
 
-        // Share hands the host the text as copied.
+        // Share hands the host the text as copied: a word without a verse number has no reference line (0.5.1).
         onMain { assertTrue(view.textView.onTextContextMenuItem(android.R.id.shareText)) }
-        assertEquals(listOf("Psalms 119:1–1 (KJV)\nundefiled"), shared)
+        assertEquals(listOf("undefiled"), shared)
     }
 
     @Test

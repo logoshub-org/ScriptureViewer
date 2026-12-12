@@ -926,14 +926,15 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * The selected text as the reader copies it: the reference line, then the words without note letters, markers or joiners.
-     * Null when nothing is selected.
+     * The selected text as the reader copies it: the reference line when the selection takes in a verse number, then the words
+     * without note letters, markers or joiners. Null when nothing is selected.
      */
     internal fun copiedSelection(): String? {
         val scripture = scripture ?: return null
         val (start, length) = selectedRange
         if (length <= 0) return null
         val copied = scripture.copiedText(utf16Start = start, length = length)
+        if (!copied.takesInVerseNumber) return copied.text
         val verses = copied.verses ?: return copied.text
         val reference = copyReference?.invoke(verses.start, verses.endInclusive)
         return if (reference.isNullOrEmpty()) copied.text else reference + "\n" + copied.text

@@ -43,6 +43,17 @@ struct CopyTextTests {
         let copied = m.copiedText(utf16Start: 0, length: m.text.utf16.count)
         #expect(copied.text == "1 In the beginning God created.\n2 And the earth.")
         #expect(copied.verses == 1...2)
+        #expect(copied.takesInVerseNumber)
+    }
+
+    @Test func aSelectionTakesInAVerseNumberOnlyWhenItReachesOne() {
+        let m = model()
+        let second = m.verses[1].start
+        #expect(!m.copiedText(utf16Start: 2, length: 5).takesInVerseNumber, "words of verse 1")
+        #expect(m.copiedText(utf16Start: 0, length: 3).takesInVerseNumber, "from verse 1's number")
+        #expect(m.copiedText(utf16Start: second - 4, length: 6).takesInVerseNumber, "across verse 2's number")
+        #expect(!m.copiedText(utf16Start: second + 1, length: 3).takesInVerseNumber, "words of verse 2")
+        #expect(m.copiedText(verse: 2)?.takesInVerseNumber == true, "a whole verse")
     }
 
     @Test func aSelectionInsideAVerseHasNoNumberAndNoJoiner() {

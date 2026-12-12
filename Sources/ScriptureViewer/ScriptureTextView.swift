@@ -210,8 +210,8 @@ public final class ScriptureTextView: UIView {
 	/// "John 3:16–18 (KJV)", put above the copied text. Without it, copied text has no reference line.
 	public var copyReference: ((Int, Int) -> String?)?
 
-	/// The selected text as the reader copies it: the reference line, then the words without note letters, markers or
-	/// joiners. Nil when nothing is selected.
+	/// The selected text as the reader copies it: the reference line when the selection takes in a verse number, then the
+	/// words without note letters, markers or joiners. Nil when nothing is selected.
 	package func copiedSelection() -> String? {
 		let range = textView.selectedRange
 		guard let scripture, range.length > 0 else { return nil }
@@ -227,7 +227,7 @@ public final class ScriptureTextView: UIView {
 	}
 
 	private func formatted(_ copied: ScriptureText.CopiedText) -> String {
-		guard let verses = copied.verses, let reference = copyReference?(verses.lowerBound, verses.upperBound),
+		guard copied.takesInVerseNumber, let verses = copied.verses, let reference = copyReference?(verses.lowerBound, verses.upperBound),
 		      !reference.isEmpty else { return copied.text }
 		return reference + "\n" + copied.text
 	}

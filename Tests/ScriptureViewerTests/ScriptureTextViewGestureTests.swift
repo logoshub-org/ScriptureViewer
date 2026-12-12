@@ -315,8 +315,10 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 		XCTAssertEqual(sample().copiedText(verse: 1, referenceLine: { view.copyReference?($0.lowerBound, $0.upperBound) }),
 		               "Genesis 1:1 (KJV)\n1 In the beginning God created the heaven and the earth.")
 		let textView = try XCTUnwrap(view.scrollView as? UITextView)
+		textView.selectedRange = NSRange(location: 0, length: 13)
+		XCTAssertEqual(view.copiedSelection(), "Genesis 1:1 (KJV)\n1 In the begin", "with its verse number, the reference")
 		textView.selectedRange = NSRange(location: 4, length: 9)
-		XCTAssertEqual(view.copiedSelection(), "Genesis 1:1 (KJV)\nthe begin")
+		XCTAssertEqual(view.copiedSelection(), "the begin", "words alone are copied as they are")
 		textView.selectedRange = NSRange(location: 0, length: 0)
 		XCTAssertNil(view.copiedSelection(), "nothing selected: the system copy is left alone")
 	}

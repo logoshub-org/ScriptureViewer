@@ -46,7 +46,7 @@ In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.5.0"),
+    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.5.1"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
