@@ -456,6 +456,10 @@ class ScriptureViewerTests {
 
     // MARK: Highlights
 
+    /** Every place [words] (a pattern) stands in the psalm, as a host's library would give them. */
+    private fun marks(words: String): skip.lib.Array<ScriptureHighlights.Mark> =
+        skip.lib.Array(Regex(words).findAll(psalm.text).map { ScriptureHighlights.Mark(start = it.range.first, length = it.value.length) }.toList())
+
     @Test
     fun highlightsArePaintedWithoutANewLayout() {
         val host = showPsalm()
@@ -464,7 +468,7 @@ class ScriptureViewerTests {
         val before = onMain { Triple(view.textView.layout, view.scroll.scrollY, view.textView.height) }
 
         host.highlights = ScriptureHighlights(bookmarks = skip.lib.Array(listOf(ScriptureHighlights.Verse(verse = 105, hexColour = "#3478F6"))),
-                                              searchTerms = skip.lib.Array(listOf("lamp")))
+                                              searchMarks = marks("lamp"))
         onMain {
             assertSame("the layout the text had", before.first, view.textView.layout)
             assertFalse(view.textView.isLayoutRequested)
@@ -478,12 +482,13 @@ class ScriptureViewerTests {
             assertEquals(1, spanned.getSpans(0, spanned.length, HighlightTextSpan::class.java).size)
         }
 
-        // A Strong's number marks the words that carry it; leading zeros do not matter.
-        host.highlights = ScriptureHighlights(strongs = "H835")
+        // Another search's marks replace the last one's; a range outside the text is not painted.
+        host.highlights = ScriptureHighlights(searchMarks = skip.lib.Array(kotlinList(marks("Blessed")) +
+                ScriptureHighlights.Mark(start = psalm.text.length, length = 7)))
         onMain {
             assertSame(before.first, view.textView.layout)
             val painted = view.paintedHighlights.map { (start, length) -> psalm.text.substring(start, start + length) }
-            assertTrue("words with H0835: $painted", painted.isNotEmpty() && painted.all { it.startsWith("Blessed") })
+            assertTrue("$painted", painted.isNotEmpty() && painted.all { it == "Blessed" })
         }
 
         host.highlights = ScriptureHighlights()
@@ -976,7 +981,7 @@ class ScriptureViewerTests {
         onMain {
             val start = System.nanoTime()
             view.setBookmarkHighlights(verses = (1..176).toList(), hexColours = List(176) { "#3478F6" })
-            view.highlightSearchTerms(listOf("thy", "word"))
+            view.setSearchMarks(kotlinList(marks("thy|word")))
             val elapsed = (System.nanoTime() - start) / 1_000_000.0
             Log.i("ScriptureViewerMeasure", "176 bookmark verses and ${view.paintedHighlights.size - 176} search hits painted in $elapsed ms, layout requested: ${view.textView.isLayoutRequested}")
             assertFalse(view.textView.isLayoutRequested)

@@ -444,15 +444,9 @@ public final class ScriptureTextView: UIView {
 		applyHighlights()
 	}
 
-	/// Marks every occurrence of the words of a search, ignoring case. An empty list clears it.
-	public func highlightSearchTerms(_ terms: [String]) {
-		searchHighlights = scripture?.searchHits(for: terms) ?? []
-		applyHighlights()
-	}
-
-	/// Marks the words that carry a Strong's number, after a Strong's search (plan D76).
-	public func highlightStrongs(_ number: String) {
-		searchHighlights = scripture?.strongsHits(for: number) ?? []
+	/// Paints what a search found. Replaces the previous search's marks; bookmark highlights stay.
+	public func setSearchMarks(_ marks: [ScriptureHighlights.Mark]) {
+		searchHighlights = marks.map { Highlight(.range(start: $0.start, length: $0.length), style: .search) }
 		applyHighlights()
 	}
 

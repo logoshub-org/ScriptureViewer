@@ -11,9 +11,8 @@ Observation only, no UIKit, so both platforms can implement it. Each platform su
 values and reports through these events.
 
 **Names.** One component, one name: `ScriptureViewer`. The package, the SwiftUI view and the contract types (`ScriptureViewerTheme`,
-`ScriptureViewerConfiguration`, `ScriptureViewerController`, `ScriptureViewerEvents`, …) all use it. The UIKit class that is called
-`ScriptureViewer` today is the old container; it is renamed out of the way when the new view arrives, then removed. `ScriptureTextView`
-(the UIKit text view) stays as the iOS implementation underneath.
+`ScriptureViewerConfiguration`, `ScriptureViewerController`, `ScriptureViewerEvents`, …) all use it. `ScriptureTextView` is the
+native text view underneath: a UIKit view on iOS, a Kotlin one on Android.
 
 ## The viewer takes
 
@@ -21,7 +20,7 @@ values and reports through these events.
 |---|---|---|
 | text | `ScriptureText` | The chapter or entry, already parsed and presented by a provider: read from encoded text with `ScriptureText(encoded:)` (0.4.0) or from JSON with `ScriptureText(json:)` (0.4.1), or built in code ([ScriptureTextModel.md](ScriptureTextModel.md#providing-text-041)). |
 | theme | `ScriptureViewerTheme` | night mode, font name and size (CSS points), wide layout, right to left, an optional style sheet, and the page by day (`ScriptureViewerPage`: white, sepia or grey, with each page's colours as `#RRGGBB`; night mode ignores it; from 0.2.8 on iOS, from 0.2.10 on Android); and `lexicalLinks`, words with a Strong's number or morphology code drawn as links, a quiet underline in the marker colour (0.3.0, both platforms), drawn by the viewer short of each end of the word so linked words side by side read apart (0.3.1). |
-| highlights | `ScriptureHighlights` | bookmark verses with their colours, search terms, a Strong's number. |
+| highlights | `ScriptureHighlights` | bookmark verses with their colours, and `searchMarks`: what a search found, as ranges of the text on show in UTF-16 offsets. The host's library finds them (eBiblia's `searchMarks`), for the text as it is presented, and gives them anew when that changes; a range outside the text is not painted. |
 | configuration | `ScriptureViewerConfiguration` | top and bottom inset, scrolls or sizes to its text, pull changes chapter, the selection menu's extra items, or `hostSelectionMenu`: the host shows its own menu for a selection in place of the platform's (iOS from 0.2.7, Android from 0.2.11), or `barShowsOnScrollUp` off: scrolling up no longer asks for the host's bars back, which the host brings back in its own way, and `barFollowsPushPastEnd` off: a push past the end of the text neither shows nor hides them (both 0.2.12), or `barTogglesOnPullAtTop`: a pull down at the top toggles them, as the push does (0.2.13). |
 | controller | `ScriptureViewerController` | commands the host sends (held until a new text is on show: the host says `willShowNewText()` when it changes the text or the theme, the view says `textWasShown()`, because a view applies state a turn after it is set) (`scroll(toVerse:)`, `scroll(toOffset:)`, `reveal(textOffset:coveredBelow:)`: keeps a spot of the text, a tap's `TapContext.offset`, above the part of the viewer the host is about to cover with a pane, scrolling only as far as that needs and not at all when it already shows, 0.3.1; `focus(verse:)`, `clearFocus()`, `clearSelection()`; and `barWasShown()`, sent at once: the host brought its bars back by itself, so scrolling down sends them away again, 0.2.12; and `barWasHidden()`: the host sent them away by itself, so a push or a pull brings them back, 0.2.13) and what the reader last said (`currentVerse`, `scrollOffset`, `selection`, `focusedVerse`, `isAtEnd`), observable by the host's views. |
 | events | `ScriptureViewerEvents` | the closures below. |
@@ -42,22 +41,6 @@ verse numbers set apart, plus the reference line when the selection takes in a v
 a size) keeps the reader's place: the verse at the top stays at the top, and the very top stays the very top. The focus, the selection
 and the highlights go in both cases, and the host's highlights are painted again. It opens no screen, resolves no lookup, reads no
 preference, and posts no notification.
-
-## What leaves the component, and where it goes
-
-| Today (iOS component) | Becomes |
-|---|---|
-| The old UIKit `ScriptureViewer` class (the container) and its detail pane (`DetailPaneView`, Back history) | The host: a SwiftUI sheet or pane showing a `ScriptureViewer` with `scrolls = false`. |
-| `ScriptureHost.content` (`EBStudyResolver` as the content source), `openLink`, `labels` | The host handles `onTap`, builds the `ScriptureText` for the pane with the core, opens links itself, and supplies the menu item titles. |
-| `ScriptureHost.barControl`, `hidesTabBarOnScroll`, `ScriptureBarScrollRule` | Done (plan D165): `onChromeRequest` and `canHideChrome`; the rule is in the portable core, and `ScriptureHost` is gone. |
-| `autoFullscreenMode`, `scriptureTextViewDidTapPlainText` | The host's meaning for `.plainTap`. |
-| `bookmarkMenuTitle`, `scriptureTextViewOffersBookmark`, `bookmarkVersesFrom` | `menuItems` and `onMenuItem`. |
-| `copyReference` closure | `referenceLine`. |
-| `setupRefreshViews(top, bottom)` | `topInset` and `bottomInset`. |
-| `setBookmarkHighlights`, `highlightSearchTerms`, `highlightStrongs` | `ScriptureHighlights`. |
-| `scrollToVerse`, `focusVerse`, `clearVerseFocus`, `verseAtTop`, offsets | The controller and `onScroll`. |
-| `ScriptureTextTheme` (UIKit fonts and colours) | Stays as the iOS realisation of `ScriptureViewerTheme`. |
-| `ScriptureBookNavigator` (UIKit collection view) | Done (plan D165): `EBBookNavigator` in the app, SwiftUI over the core's `BookNavigatorState` and `BookNavigatorGrid`. |
 
 ## Implementations
 
@@ -89,10 +72,3 @@ preference, and posts no notification.
 5. **Sizing:** done on both: `scrolls = false` takes the text's height (SwiftUI `sizeThatFits` on iOS, the view's measured height on
    Android).
 6. **The detail pane in the host:** history and Back inside the pane become the host's job.
-
-## Order of work
-
-1. This contract (done), then the SwiftUI `ScriptureViewer` view on iOS over the current text view (done 2026-11-14).
-2. Move the portable pieces into the core (`ScriptureBarScrollRule`, a portable theme conversion): not yet.
-3. Convert one screen that hosts a viewer (the dictionary entry) to the reader, as the proof (done 2026-11-14, with its own SwiftUI detail pane).
-4. The other screens that host viewers: devotional and the Bible and Commentary readers done 2026-11-14 (the container is removed); module info and unlock were not on the container. The presenter and the shell remain UIKit.

@@ -42,16 +42,6 @@ struct LexicalDataTests {
         #expect(strongs("strong:H7225b").flatMap { strongs($0.token) } == strongs("strong:H7225b"))
     }
 
-    @Test func aSearchMatchesTheNumberInEitherLanguageWhenOneIsBare() throws {
-        let h430 = try #require(strongs("H0430"))
-        #expect(h430.matches(try #require(strongs("H430"))))
-        #expect(h430.matches(try #require(strongs("430"))))
-        #expect(try #require(strongs("430")).matches(h430))
-        #expect(!h430.matches(try #require(strongs("G430"))))
-        #expect(h430.matches(try #require(strongs("H430a"))), "a sense of the number is the number")
-        #expect(!h430.matches(try #require(strongs("H431"))))
-    }
-
     @Test func eachSourcesMorphologyHasItsScheme() {
         #expect(morph("robinson:N-NSF") == MorphologyCode(scheme: .robinson, code: "N-NSF"))
         #expect(morph("Robinson:N-NSF")?.scheme == .robinson, "the scheme's name in any case")

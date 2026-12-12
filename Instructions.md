@@ -19,7 +19,7 @@ viewer's full boundary, input by input and event by event, is in [ScriptureViewe
 
 The app that embeds it does the co-ordinating: it finds the scripture, decides what to show and what a tap should do. ScriptureViewer
 turns a loaded text into a styled, scrollable, selectable text and reports what the reader does with it. It opens no screens, reads no
-preferences, resolves no lookups and has no dependency on any Bible engine.
+preferences, resolves no lookups, searches for nothing (a search's marks are ranges the app gives) and has no dependency on any Bible engine.
 
 ## Products
 
@@ -46,7 +46,7 @@ In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.5.1"),
+    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.6.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
@@ -88,11 +88,11 @@ ScriptureViewer(text: chapter, theme: theme, highlights: marks, configuration: s
 
 | Input | What it is |
 |---|---|
-| `ScriptureViewerTheme` | Night mode, font name and size, wide layout, right to left, an optional style sheet. |
-| `ScriptureHighlights` | Bookmarked verses with their colours, search terms, a Strong's number. |
-| `ScriptureViewerConfiguration` | Insets, whether it scrolls or sizes to its text, pull to change chapter, extra selection-menu items, or the host's own selection menu in place of the platform's (iOS). |
+| `ScriptureViewerTheme` | Night mode, the page by day (white, sepia or grey), font name and size, wide layout, right to left, an optional style sheet, and `lexicalLinks`: a quiet underline on words that carry a Strong's number or morphology code. |
+| `ScriptureHighlights` | Bookmarked verses with their colours, and what a search found, as ranges (`searchMarks`). |
+| `ScriptureViewerConfiguration` | Insets, whether it scrolls or sizes to its text, pull to change chapter, extra selection-menu items, or the host's own selection menu in place of the platform's. |
 | `ScriptureViewerController` | Your commands (scroll to a verse or offset, focus a verse, clear the selection) and what the reader last did (current verse, offset, selection), observable by your views. |
-| `ScriptureViewerEvents` | The closures the viewer calls: `onScroll`, `onTap`, `onGesture`, `onSelectionChange`, `onMenuItem`, `onSelectionMenu`, `onSelectionMenuHide`, `onPull`, `onChromeRequest`, `onShare`, and the two questions it asks, `referenceLine` and `canHideChrome`. |
+| `ScriptureViewerEvents` | The closures the viewer calls: `onScroll`, `onTap`, `onGesture`, `onSelectionChange`, `onMenuItem`, `onSelectionMenu`, `onSelectionMenuHide`, `onPull`, `onChromeRequest`, `onShare`, and the one question it asks, `referenceLine`. (`canHideChrome` is kept so that hosts that set it still build; it is no longer asked.) |
 
 The viewer itself scrolls to an exact verse, knows which verse is at the top, dims all but a focused verse, selects and copies across
 paragraphs, draws bookmark and search highlights, and finds what a tap landed on (a verse number, a word, a note letter, a link). Each

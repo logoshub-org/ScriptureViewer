@@ -268,6 +268,12 @@ final class ScriptureTextViewTests: XCTestCase {
 		                     verses: [.init(verse: 1, start: 0, length: second - 1), .init(verse: 2, start: second, length: 14)])
 	}
 
+	/// The sample's last word, as a search's mark.
+	private func earth() -> ScriptureHighlights.Mark {
+		let range = (highlightSample().text as NSString).range(of: "Earth")
+		return .init(start: range.location, length: range.length)
+	}
+
 	func testABookmarkedVerseIsPaintedWithItsNumberAndLeavesTheTextAlone() {
 		let view = ScriptureTextView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
 		view.display(highlightSample(), theme: ScriptureTextTheme())
@@ -284,9 +290,9 @@ final class ScriptureTextViewTests: XCTestCase {
 		view.display(highlightSample(), theme: ScriptureTextTheme())
 		view.layoutIfNeeded()
 		view.setBookmarkHighlights(verses: [1], hexColours: [""])
-		view.highlightSearchTerms(["earth"])
+		view.setSearchMarks([earth()])
 		XCTAssertEqual(view.highlightedStrings(), ["1In the beginning God", "Earth"])
-		view.highlightSearchTerms([])
+		view.setSearchMarks([])
 		XCTAssertEqual(view.highlightedStrings(), ["1In the beginning God"])
 		view.clearHighlights()
 		XCTAssertEqual(view.highlightedStrings(), [])
@@ -330,10 +336,10 @@ final class ScriptureTextViewTests: XCTestCase {
 		}
 		func differing(_ a: [UInt8], _ b: [UInt8]) -> Int { zip(a, b).filter { $0 != $1 }.count }
 		let before = snapshot()
-		view.highlightSearchTerms(["earth"])
+		view.setSearchMarks([earth()])
 		RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
 		let during = snapshot()
-		view.highlightSearchTerms([])
+		view.setSearchMarks([])
 		RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
 		let after = snapshot()
 		XCTAssertFalse(before.isEmpty)

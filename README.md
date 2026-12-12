@@ -1,6 +1,6 @@
 # ScriptureViewer
 
-A native scripture reader view for SwiftUI apps on iOS, and Compose UI on Android (transpiled by [Skip](https://skip.dev)).
+A native scripture reader view for SwiftUI apps on iOS and Compose apps on Android. Each platform has its own viewer, TextKit 2 on iOS and a Kotlin `TextView` under Compose on Android; they share one text model and one set of inputs and events, written in Swift and transpiled to Kotlin by [Skip](https://skip.dev).
 
 Give it a chapter of scripture and it shows it as styled, scrollable, selectable text, then tells your app what the reader taps, selects and scrolls to. Your app keeps control of everything else: screens, navigation, bookmarks, lookups and settings.
 
@@ -33,17 +33,21 @@ The only characters in `text` besides the words are ones the reader sees on scre
 - Scrolls to an exact verse and reports which verse is at the top
 - Headings, poetry, footnotes, cross-references, red letter, Strong's numbers, right-to-left text
 - Selection and copy across paragraphs, with a reference line on copied text
-- Bookmark and search highlights, and focus on a single verse
+- Bookmark and search highlights, and focus on a single verse. The viewer does no searching: your app gives what a search found as ranges of the text (`searchMarks`), and the viewer paints them
 - Events for taps on a verse number, word, note or link, and for scrolls, swipes, selections and menu items
-- Night mode, fonts, sizes and insets set by your app
+- Night mode, or a white, sepia or grey page by day; fonts, sizes and insets set by your app
+- An optional quiet underline on words that carry a Strong's number or morphology code, to show they can be tapped
 
 ## Installing
 
 In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and add the **ScriptureViewer** library.
 
 ```swift
-.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.5.1")
+.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.6.0")
 ```
+
+Xcode asks you to trust the Skip build plugin the first time (**Trust & Enable**). Nothing of Skip runs in an iOS app, and an iOS-only
+app can leave it out: see [Instructions.md](Instructions.md#skip-and-android).
 
 Requires iOS 17. On Android, the same package serves an app built with [Skip](https://skip.dev) (the `ScriptureViewerSkipUI`
 product, Android 9, API 28, or later); see [Instructions.md](Instructions.md#skip-and-android). The text model is also available as a
@@ -66,7 +70,7 @@ ScriptureViewer(text: chapter, controller: controller, events: events)
 controller.scroll(toVerse: 16)
 ```
 
-Every parameter but `text` is optional: `theme` (night mode, font, size), `highlights` (bookmarks, search terms), `configuration`
+Every parameter but `text` is optional: `theme` (night mode, page colour, font, size), `highlights` (bookmarks, search marks), `configuration`
 (insets, scrolling, the selection menu), `controller` and `events`.
 
 ## Learn more

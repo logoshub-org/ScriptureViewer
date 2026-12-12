@@ -317,9 +317,10 @@ final class EncodedTextTests: XCTestCase {
         XCTAssertTrue(copied.text.hasPrefix("105 Thy word is a lamp"), copied.text)
         XCTAssertFalse(copied.text.contains("106"), copied.text)
 
-        let terms: [String] = ["lamp"]
-        XCTAssertEqual(model.searchHits(for: terms).count, 1)
-        XCTAssertFalse(model.strongsHits(for: "H835").isEmpty)
+        // A range is painted as given; one outside the text is not.
+        let marked = model.resolve([Highlight(Highlight.Target.range(start: range.start, length: 3), style: HighlightStyle.search),
+                                    Highlight(Highlight.Target.range(start: model.text.count, length: 100), style: HighlightStyle.search)])
+        XCTAssertEqual(marked, [ResolvedHighlight(start: range.start, length: 3, style: HighlightStyle.search)])
     }
 
     /// The spans are in start order, and a tap's search finds what reading every span would (ScriptureTextModel.md): across Psalm 119

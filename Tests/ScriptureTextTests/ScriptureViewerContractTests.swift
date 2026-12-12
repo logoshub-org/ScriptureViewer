@@ -119,7 +119,7 @@ struct ScriptureViewerContractTests {
         #expect(configuration.scrolls)
         #expect(!configuration.pullChangesChapter)
         #expect(configuration.menuItems.isEmpty)
-        #expect(ScriptureHighlights() == ScriptureHighlights(bookmarks: [], searchTerms: [], strongs: nil))
+        #expect(ScriptureHighlights() == ScriptureHighlights(bookmarks: [], searchMarks: []))
         #expect(ScriptureViewerTheme().fontSize == 14)
     }
 }

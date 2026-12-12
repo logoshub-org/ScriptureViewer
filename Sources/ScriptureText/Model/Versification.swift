@@ -6,10 +6,10 @@
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 // A versification as plain data: its books in canonical order, each with the number of verses in each chapter (plan D79, D81),
-// and, for a Paratext system, where its verses are in the Original versification (plan D89). The app fills one from SWORD's
-// versification systems, or from Paratext's (its library reads `.vrs` files; until 0.3.3 `ScriptureTextVersification` did).
+// and, if its host has them, where its verses are in the Original versification. The app fills one from SWORD's versification
+// systems, or from a USFM Bible's own chapters and verses; eBiblia gives no mappings (its decision E49).
 //
-// Mapping goes through the Original, as Paratext does: a verse goes to the Original by this system's mappings and comes back
+// Mapping goes through the Original: a verse goes to the Original by this system's mappings and comes back
 // into another system by that one's. A verse with no mapping keeps its number.
 
 /// The books of a versification and the verses in each chapter.

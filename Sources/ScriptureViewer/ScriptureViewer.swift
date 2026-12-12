@@ -145,8 +145,7 @@ public struct ScriptureViewer: UIViewRepresentable {
 
         private func paint(_ highlights: ScriptureHighlights, on view: ScriptureTextView) {
             view.setBookmarkHighlights(verses: highlights.bookmarks.map { NSNumber(value: $0.verse) }, hexColours: highlights.bookmarks.map(\.hexColour))
-            view.highlightSearchTerms(highlights.searchTerms)
-            if let strongs = highlights.strongs { view.highlightStrongs(strongs) }
+            view.setSearchMarks(highlights.searchMarks)
         }
 
         private func selectionChanged(_ range: NSRange) {

@@ -84,17 +84,24 @@ public struct ScriptureHighlights: Equatable, Sendable {
             self.hexColour = hexColour
         }
     }
+    /// A range of the text on show, in UTF-16 offsets. One outside the text is not painted.
+    public struct Mark: Equatable, Sendable {
+        public var start: Int
+        public var length: Int
+        public init(start: Int, length: Int) {
+            self.start = start
+            self.length = length
+        }
+    }
     /// A bookmark's verses, each in its folder's colour.
     public var bookmarks: [Verse]
-    /// The words of the search a result was chosen from.
-    public var searchTerms: [String]
-    /// A Strong's number whose words are marked.
-    public var strongs: String?
+    /// What the search a result was chosen from found in this text, as the host's library gives it. The ranges are of this text as
+    /// presented: a text shown another way (Strong's numbers on, say) needs its own.
+    public var searchMarks: [Mark]
 
-    public init(bookmarks: [Verse] = [], searchTerms: [String] = [], strongs: String? = nil) {
+    public init(bookmarks: [Verse] = [], searchMarks: [Mark] = []) {
         self.bookmarks = bookmarks
-        self.searchTerms = searchTerms
-        self.strongs = strongs
+        self.searchMarks = searchMarks
     }
 }
 

@@ -9,7 +9,7 @@
 // platform view decides how a style looks. A highlight never changes the text or its offsets, so
 // it can be added and removed without rebuilding the attributed string. Two things are marked
 // today: a bookmarked verse (in the colour of the bookmark's folder, which is the user's data, not
-// the theme's) and the words of a search.
+// the theme's) and the words a search found, whose ranges the host gives: nothing here looks for words.
 
 import Foundation
 
@@ -33,7 +33,7 @@ public struct Highlight: Equatable, Sendable {
     public enum Target: Equatable, Sendable {
         /// A verse: its number and its text.
         case verse(Int)
-        /// A range of UTF-16 offsets in the text on show (search hits, which are not saved).
+        /// A range of UTF-16 offsets in the text on show (what a search found, which is not saved).
         case range(start: Int, length: Int)
     }
 
@@ -87,72 +87,6 @@ extension ScriptureText {
         return result
     }
 
-    /// Every place any of `terms` occurs in the text, ignoring case, as search highlights. Markers
-    /// (verse numbers, Strong's numbers, morphology, footnote letters) are not searched, so
-    /// looking for "love" does not light up half of `<03068>`.
-    public func searchHits(for terms: [String]) -> [Highlight] {
-        let units = CodePoints.utf16(text)
-        guard !units.isEmpty else { return [] }
-        let markers = spans.filter {
-            switch $0.attribute {
-            case .strongs, .morph, .footnote, .verseNumber: return true
-            default: return false
-            }
-        }
-        var ranges: [HitRange] = []
-        let lowered = text.lowercased()
-        // Lowercasing can change the length (a few letters expand), so only a text whose
-        // lowercase form has the same length is searched by offset; any other is searched as is.
-        let loweredUnits = CodePoints.utf16(lowered)
-        let haystack = loweredUnits.count == units.count ? loweredUnits : units
-        for raw in terms {
-            let term = CodePoints.utf16(trimmedWhitespace(raw).lowercased())
-            guard !term.isEmpty else { continue }
-            var start = 0
-            while start + term.count <= haystack.count {
-                var m = 0
-                while m < term.count && haystack[start + m] == term[m] { m += 1 }
-                if m < term.count { start += 1; continue }
-                let length = term.count
-                let hitStart = start
-                start += length
-                if markers.contains(where: { hitStart < $0.start + $0.length && $0.start < hitStart + length }) { continue }
-                ranges.append(HitRange(start: hitStart, length: length))
-            }
-        }
-        // Overlapping hits (two terms that share letters) become one.
-        ranges.sort { $0.start < $1.start }
-        var merged: [HitRange] = []
-        for r in ranges {
-            if let last = merged.last, r.start <= last.start + last.length {
-                merged[merged.count - 1] = HitRange(start: last.start, length: max(last.length, r.start + r.length - last.start))
-            } else {
-                merged.append(r)
-            }
-        }
-        return merged.map { Highlight(.range(start: $0.start, length: $0.length), style: .search) }
-    }
-
-    /// Every word that carries Strong's number `number` (`G3056`, `H07225`, `H7225`, or bare digits for either
-    /// language), as search highlights: what a Strong's search found, marked in the chapter (plan D76). Leading
-    /// zeros do not matter, so `H07225` and `H7225` are the same number.
-    public func strongsHits(for number: String) -> [Highlight] {
-        guard let wanted = StrongsNumber.parse(trimmedSpaces(number)) else { return [] }
-        return strongsHits(for: wanted)
-    }
-
-    /// Every word that carries `number` (`StrongsNumber.matches`: a number with no language matches either), as search highlights.
-    public func strongsHits(for number: StrongsNumber) -> [Highlight] {
-        var hits: [Highlight] = []
-        for span in spans {
-            guard case .word(let data) = span.attribute else { continue }
-            if data.strongs.contains(where: { $0.matches(number) }) {
-                hits.append(Highlight(.range(start: span.start, length: span.length), style: .search))
-            }
-        }
-        return hits
-    }
-
     private func isBreakOrSpace(atUTF16Offset offset: Int) -> Bool {
         #if SKIP
         // SKIP INSERT: return offset >= 0 && offset < text.length && (text[offset] == ' ' || text[offset] == '\n')
@@ -164,9 +98,4 @@ extension ScriptureText {
         return unit == 0x20 || unit == 0x0A
         #endif
     }
-}
-
-struct HitRange {
-    var start: Int
-    var length: Int
 }

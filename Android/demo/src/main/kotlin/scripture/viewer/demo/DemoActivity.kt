@@ -78,11 +78,13 @@ fun DemoScreen(file: java.io.File? = null) {
         file?.let { SampleChapter.decode(it.readBytes()) } ?: SampleChapter.psalm119(assets, markers = markers)
     }
     val theme = remember(night) { ScriptureViewerTheme(nightMode = night) }
-    val highlights = remember(search, bookmarks) {
+    val highlights = remember(text, search, bookmarks) {
         ScriptureHighlights(
             bookmarks = skip.lib.Array(if (bookmarks) listOf(ScriptureHighlights.Verse(verse = 105, hexColour = "#3478F6"),
                                                               ScriptureHighlights.Verse(verse = 11, hexColour = "#34C759")) else emptyList()),
-            searchTerms = skip.lib.Array(if (search) listOf("word") else emptyList()))
+            // A host's library finds these; here every "word" in the text.
+            searchMarks = skip.lib.Array(if (search) Regex("word").findAll(text.text)
+                .map { ScriptureHighlights.Mark(start = it.range.first, length = it.value.length) }.toList() else emptyList()))
     }
     val configuration = remember {
         ScriptureViewerConfiguration(topInset = topBarHeight.value.toDouble(), bottomInset = bottomBarHeight.value.toDouble(),

@@ -38,6 +38,7 @@ import androidx.core.widget.NestedScrollView
 import scripture.text.Highlight
 import scripture.text.HighlightStyle
 import scripture.text.ScriptureBarScrollRule
+import scripture.text.ScriptureHighlights
 import scripture.text.ScriptureMenuItem
 import scripture.text.ScriptureSelection
 import scripture.text.ScriptureText
@@ -515,15 +516,11 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         applyHighlights()
     }
 
-    /** Marks every occurrence of the words of a search, ignoring case. An empty list clears it. */
-    fun highlightSearchTerms(terms: List<String>) {
-        searchHighlights = scripture?.searchHits(for_ = skip.lib.Array(terms))?.let { kotlinList(it) } ?: emptyList()
-        applyHighlights()
-    }
-
-    /** Marks the words that carry a Strong's number, after a Strong's search. */
-    fun highlightStrongs(number: String) {
-        searchHighlights = scripture?.strongsHits(for_ = number)?.let { kotlinList(it) } ?: emptyList()
+    /** Paints what a search found. Replaces the previous search's marks; bookmark highlights stay. */
+    fun setSearchMarks(marks: List<ScriptureHighlights.Mark>) {
+        searchHighlights = marks.map {
+            Highlight(Highlight.Target.range(start = it.start, length = it.length), style = HighlightStyle.search)
+        }
         applyHighlights()
     }
 

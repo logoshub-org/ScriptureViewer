@@ -15682,7 +15682,7 @@ And knew her not till she had brought forth a son. Romish teachers contend for t
 And he called his name JESUS. Two Old Testament heroes bore the name Jesus under the form of Joshua. One was captain of Israel for the conquest of Canaan (Jos 1:1,12), the other was high priest of Israel for rebuilding the Temple (Zec 6:11,12). Christ was both the Captain of our salvation and the High Priest of our profession.
 (TFG 27)
 # usfm_kjv_john3
-I eng-kjv2006 English John 3
+I eng-kjv2006 KJV John 3
 utf16=7395 verses=36 spans=1170 words=765 notes=0
 V 1 0 120 1
 V 2 121 360 2

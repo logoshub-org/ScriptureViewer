@@ -338,7 +338,7 @@ emulator, 25 ms the first time in a process and 2 to 3 ms after.
 Built in 0.3.0 as set out here (PocketSword's D229, D268). Before it, a word's lexical data travelled as text:
 `word(lemma: "strong:H0853 strong:H07225", morph: "robinson:N-NSF")`, and the visible markers as `strongs("strong:H07225")` and
 `morph("robinson:N-NSF")`. Every reader took that text apart again: the tap resolver (`TapLinks.strongs`, `TapLinks.morph`), the
-Strong's search (`strongsKey` in `Highlight.swift`), the iOS styler, and in PocketSword the study lookups. Each knew the format a
+Strong's search (`strongsKey` in `Highlight.swift`; gone in 0.6.0, when the marks became the host's), the iOS styler, and in PocketSword the study lookups. Each knew the format a
 little differently, and each parsed it on every use.
 
 ### Where the typing happens

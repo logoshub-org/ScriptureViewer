@@ -290,10 +290,11 @@ final class ScriptureViewerViewTests: XCTestCase {
 		let view = try XCTUnwrap(textView(in: host.view))
 		let bookmarked = view.paintedHighlightRanges.count
 		XCTAssertGreaterThan(bookmarked, 0)
-		highlights.searchTerms = ["created"]
+		let created = (chapter().text as NSString).range(of: "created")
+		highlights.searchMarks = [.init(start: created.location, length: created.length)]
 		host.rootView = ScriptureViewer(text: chapter(), highlights: highlights)
 		settle(host)
-		XCTAssertGreaterThan(view.paintedHighlightRanges.count, bookmarked)
+		XCTAssertEqual(view.paintedHighlightRanges.count, bookmarked + 1)
 	}
 
 	func testTheBarsAreLeftToTheHostWhenItAsksForChromeRequests() throws {

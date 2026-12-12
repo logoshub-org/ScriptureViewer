@@ -164,8 +164,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
     private fun paint(highlights: ScriptureHighlights) {
         val bookmarks = kotlinList(highlights.bookmarks)
         view.setBookmarkHighlights(verses = bookmarks.map { it.verse }, hexColours = bookmarks.map { it.hexColour })
-        view.highlightSearchTerms(kotlinList(highlights.searchTerms))
-        highlights.strongs?.let { view.highlightStrongs(it) }
+        view.setSearchMarks(kotlinList(highlights.searchMarks))
     }
 
     /** The view is going away, or has been given another controller: the old one no longer drives it. */

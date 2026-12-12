@@ -1,6 +1,6 @@
 # Releasing ScriptureViewer
 
-A release is a git tag. Apps pin the package by it (Swift Package Manager in Xcode, and by `Shared` package for Android), so there is no version number in any file to change.
+A release is a git tag. Apps pin the package by it (Swift Package Manager in Xcode, and by `Shared` package for Android), so the tag is the version. The only files that repeat it are `README.md` and `Instructions.md`, in the install line (`exact: "…"`): change both before the release commit.
 
 ## Version
 
@@ -17,6 +17,7 @@ From the repository root, on `main`, after the tests pass (`swift test`, and the
 
 ```sh
 export VERSION=0.3.2
+grep -n 'exact: "' README.md Instructions.md     # both must say the new version
 git add -A
 git commit -m "ScriptureViewer $VERSION: <what it brings>"
 git tag $VERSION

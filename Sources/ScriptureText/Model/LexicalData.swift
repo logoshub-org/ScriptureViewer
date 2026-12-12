@@ -115,14 +115,6 @@ public struct StrongsNumber: Hashable, Sendable, Codable {
         try container.encode(number, forKey: CodingKeys.number)
         try container.encodeIfPresent(suffix, forKey: CodingKeys.suffix)
     }
-
-    /// Whether this is the same number as `other` for a search: the same number, and the same language where both name one. A
-    /// suffix (a sense of the number) does not count, so H1234a is found by H1234.
-    public func matches(_ other: StrongsNumber) -> Bool {
-        guard number == other.number else { return false }
-        guard let language, let otherLanguage = other.language else { return true }
-        return language == otherLanguage
-    }
 }
 
 /// A morphology code and the scheme it belongs to.
