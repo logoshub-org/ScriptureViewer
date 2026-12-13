@@ -26,7 +26,6 @@ preferences, resolves no lookups, searches for nothing (a search's marks are ran
 | Product | What it is | Needs |
 |---|---|---|
 | `ScriptureViewer` | The viewer, with the text model. A SwiftUI view over a TextKit 2 text view. | iOS 17 |
-| `ScriptureViewerSkipUI` | Android only: the viewer as a SwiftUI view for a Skip app (its body is the Compose viewer). | Skip |
 | `ScriptureText` | The text model: text, styled spans, verse ranges, word anchors, paragraph roles, notes, passage identity; read from encoded text or JSON, and checked against its rules. | Foundation |
 
 `ScriptureText` has no UI framework and builds on any platform Swift runs on. On macOS `ScriptureViewer` is a placeholder that shows
@@ -78,8 +77,6 @@ eBiblia, PocketSword's library, is the reference provider: it makes encoded text
 (`EbLibrary.text(forModule:book:chapter:options:)` and its kin), and the package's fixtures come from it. The package and a provider
 do not depend on each other; a change of option is a new call to the provider, and a new `ScriptureText`.
 
-`ScriptureDisplayOptions` stays as a value for the reader's choices, for a host to keep and to hand its library.
-
 ## Showing it
 
 ```swift
@@ -108,10 +105,11 @@ Android app built with Skip. Nothing of Skip runs in an iOS app.
 - **An iOS-only host can leave Skip out**: building with the environment variable `SKIP_ZERO=1` strips the plugin and the Skip
   dependencies, and the package is plain Swift.
 
-One `ScriptureViewer`, two realisations behind the same contract. In an app built with Skip, the same SwiftUI code names the same view:
-on iOS it is the UIKit text view; on Android (the `ScriptureViewerSkipUI` product) it is a Compose viewer over a `TextView`, whose
-Kotlin is in [Android/](Android/README.md) and is linked into the target. Every library target goes through Skip, and the Kotlin is
-checked against the Swift results by the parity tests in [Transpile/](Transpile/). A Skip app built from the package and the viewer's own
+One `ScriptureViewer`, two realisations behind the same contract. On iOS it is a SwiftUI view over the UIKit
+text view. On Android it is a composable over a `TextView`, `scripture.viewer.compose.ScriptureViewer`, which the app's Compose screens call; its
+Kotlin is in [Android/](Android/README.md) and is linked into the target. (Until 0.5.1 a `ScriptureViewerSkipUI` product also gave it to shared
+SwiftUI screens on Android; 0.6.0 dropped it, and with it the need for SkipUI.) Every library target goes through Skip, and the Kotlin is
+checked against the Swift results by the parity tests in [Transpile/](Transpile/). The viewer's own
 instrumented tests run on an Android emulator.
 
 ## Tests

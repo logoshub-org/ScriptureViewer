@@ -8,8 +8,7 @@
 #if SKIP
 
 // On Android the viewer is the Compose one, `scripture.viewer.compose.ScriptureViewer` (`Android/scriptureviewer`, its Kotlin linked into
-// `Skip/`), which a native Android app calls directly. This module needs no SkipUI for it. A Skip app whose shared screens are SwiftUI
-// names the viewer through the `ScriptureViewerSkipUI` product, the same SwiftUI view as the iOS one below.
+// `Skip/`), which a native Android app calls directly.
 
 #elseif canImport(UIKit)
 

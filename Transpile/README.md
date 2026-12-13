@@ -30,16 +30,6 @@ every verse up to its own). The parsers are the library's now, checked against 0
 To rewrite the expected file after a deliberate change of the fixtures: `GENERATE_EXPECTED=1 swift test --filter testGenerate` (the
 Swift run is the reference; the Kotlin run must then match it).
 
-## The viewer's check on Android
-
-`Checks/WrapperCheck.kt` shows a chapter through the package's SwiftUI `ScriptureViewer` on Android (the `ScriptureViewerSkipUI`
-module, whose body is the Compose viewer), checks the text on screen, and that a controller command reaches the view. It ran on the emulator (2026-11-17). It is not
-wired into `swift test` (it needs an emulator and test dependencies the generated project does not have): to run it, build the package at
-the repository root, add the file to
-`../.build/plugins/outputs/scriptureviewer/ScriptureViewerSkipUI/destination/skipstone/ScriptureViewerSkipUI/src/androidTest/kotlin/scripture/viewer/skip/ui/`, add
-`androidx.compose.ui:ui-test-junit4`, `androidx.test.espresso:espresso-core:3.7.0` and `ui-test-manifest` to that module's
-`build.gradle.kts`, and run `gradle :ScriptureViewerSkipUI:connectedDebugAndroidTest` in its `skipstone` folder.
-
 ## Writing code the transpiler takes
 
 Every library target of the package at the root is transpiled, so all of its code must follow these.

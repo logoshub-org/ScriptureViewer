@@ -12,8 +12,7 @@ Underneath it is a selectable `TextView` holding the chapter as one `Spannable`,
 and the rest) and the bar rule are not written again here: they are the Swift sources of `../Sources/ScriptureText`, transpiled to Kotlin by
 Skip when the package at the repository root is built (package `scripture.text`). The viewer's own Kotlin is package
 `scripture.viewer.compose`: the same files are this library and, linked into `../Sources/ScriptureViewer/Skip/`, the package's
-ScriptureViewer module on Android (which needs Compose UI, not SkipUI). A Skip app with SwiftUI screens names the viewer through the
-`ScriptureViewerSkipUI` product, a SwiftUI view whose body is this composable.
+ScriptureViewer module on Android (which needs Compose UI, not SkipUI).
 
 ## What is here
 

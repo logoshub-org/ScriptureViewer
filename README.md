@@ -49,8 +49,8 @@ In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and a
 Xcode asks you to trust the Skip build plugin the first time (**Trust & Enable**). Nothing of Skip runs in an iOS app, and an iOS-only
 app can leave it out: see [Instructions.md](Instructions.md#skip-and-android).
 
-Requires iOS 17. On Android, the same package serves an app built with [Skip](https://skip.dev) (the `ScriptureViewerSkipUI`
-product, Android 9, API 28, or later); see [Instructions.md](Instructions.md#skip-and-android). The text model is also available as a
+Requires iOS 17. On Android, the same package serves an app built with [Skip](https://skip.dev) (Android 9,
+API 28, or later; its Compose screens call the viewer); see [Instructions.md](Instructions.md#skip-and-android). The text model is also available as a
 separate library (`ScriptureText`) with no UI framework.
 
 ## Quick look

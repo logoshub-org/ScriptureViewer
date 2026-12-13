@@ -17,9 +17,6 @@ let package = Package(
         // The component: the reading surface in UIKit (iOS) with the portable core under it. `import ScriptureViewer` gives the text
         // view, the viewer and the model they show; `ScriptureText` is the model alone.
         .library(name: "ScriptureViewer", targets: ["ScriptureViewer"]),
-        // Android only: the viewer as a SwiftUI view, for a Skip app whose shared screens are SwiftUI (its body is the Compose viewer).
-        // The only product that needs SkipUI; empty on iOS and macOS, where `ScriptureViewer` is the SwiftUI view.
-        .library(name: "ScriptureViewerSkipUI", targets: ["ScriptureViewerSkipUI"]),
         // The model: text, spans, verse ranges, word anchors, paragraph roles, style sheet, passage identity, and encoded text read into
         // it (0.4.0: the host's library parses and presents; the package shows). Foundation only.
         .library(name: "ScriptureText", targets: ["ScriptureText"]),
@@ -29,7 +26,6 @@ let package = Package(
         .package(url: "https://github.com/skiptools/skip.git", from: "1.9.20"),
         .package(url: "https://github.com/skiptools/skip-foundation.git", from: "1.4.9"),
         .package(url: "https://github.com/skiptools/skip-model.git", from: "1.8.1"),
-        .package(url: "https://github.com/skiptools/skip-ui.git", from: "1.66.0"),
     ],
     targets: [
         // UIKit, iOS only: on macOS and Linux the files are empty (`#if canImport(UIKit)`). Written in Swift 5 language mode.
@@ -37,10 +33,6 @@ let package = Package(
             name: "ScriptureViewer",
             dependencies: ["ScriptureText"],
             swiftSettings: [.swiftLanguageMode(.v5)]
-        ),
-        .target(
-            name: "ScriptureViewerSkipUI",
-            dependencies: ["ScriptureViewer", "ScriptureText"]
         ),
         .target(
             name: "ScriptureText"
@@ -70,11 +62,10 @@ let package = Package(
 // Every library target is a Skip module: the skipstone plugin writes its Kotlin and a Gradle project when the
 // package is built (nothing of Skip runs in an iOS app: on iOS the Skip libraries are the platform's own types). Each target's `Skip/`
 // folder holds its skip.yml; the viewer's also links the Android viewer's Kotlin (`../Android/scriptureviewer`), which its
-// `#if SKIP` branch shows. The model needs SkipModel for the viewer controller's Observation; only the SwiftUI wrapper (ScriptureViewerSkipUI) needs SkipUI.
+// `#if SKIP` branch shows. The model needs SkipModel for the viewer controller's Observation.
 for target in package.targets where target.type == .regular {
     target.dependencies.append(Target.Dependency.product(name: "SkipFoundation", package: "skip-foundation"))
     if target.name == "ScriptureText" { target.dependencies.append(Target.Dependency.product(name: "SkipModel", package: "skip-model")) }
-    if target.name == "ScriptureViewerSkipUI" { target.dependencies.append(Target.Dependency.product(name: "SkipUI", package: "skip-ui")) }
     var plugins: [Target.PluginUsage] = target.plugins ?? []
     plugins.append(Target.PluginUsage.plugin(name: "skipstone", package: "skip"))
     target.plugins = plugins
