@@ -8,7 +8,6 @@
 #if canImport(UIKit)
 import UIKit
 import XCTest
-import ScriptureText
 @testable import ScriptureViewer
 
 /// Phase 3b exit: the attribute dump of the styled fixture matches its golden
@@ -19,7 +18,7 @@ final class ScriptureTextStylerTests: XCTestCase {
 		.deletingLastPathComponent()
 		.appendingPathComponent("Fixtures")
 
-	private func styledFixture(theme: ScriptureTextTheme) throws -> (ScriptureText, NSAttributedString) {
+	private func styledFixture(theme: ScriptureTextTheme) throws -> (EbScriptureText, NSAttributedString) {
 		let model = ChapterFixture.chapter()
 		return (model, ScriptureTextStyler().attributedString(for: model, theme: theme))
 	}
@@ -174,7 +173,7 @@ extension ScriptureTextStylerTests {
 	/// the psalm's title italic (0.5.0: it is the psalm's own text, not a heading).
 	func testRawOSISTitlesAreStyledByRole() {
 		// <title type="chapter">PSALM 23.</title><title type="psalm" canonical="true">A Psalm of David.</title> before verse 1
-		let model = ChapterFixture.encoded("psalm23_titles")
+		let model = ChapterFixture.named("psalm23_titles")
 		let styled = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
 		for (needle, label, trait) in [("PSALM 23.", "chapter title", UIFontDescriptor.SymbolicTraits.traitBold),
 		                               ("A Psalm of David.", "psalm title", .traitItalic)] {
@@ -208,7 +207,7 @@ extension ScriptureTextStylerTests {
 	/// marker colour, not the system's; a word without lexical data, and every word without `lexicalLinks`, is not (plan D269, 0.3.1).
 	func testLexicalLinksUnderlineTaggedWordsQuietly() {
 		// In the <w lemma="strong:H7225">beginning</w> God <w morph="robinson:N-NSF">created</w>.
-		let model = ChapterFixture.encoded("lexical_words")
+		let model = ChapterFixture.named("lexical_words")
 		let linked = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme(lexicalLinks: true))
 		let plain = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme())
 		let text = linked.string as NSString
@@ -227,7 +226,7 @@ extension ScriptureTextStylerTests {
 	/// of the font size at each end, never more than a fifth of the word's width (0.3.1).
 	func testALinkUnderlineStopsShortOfEachEndOfItsWord() {
 		// In the <w lemma="strong:H7225">beginning</w> <w lemma="strong:H430">God</w>.
-		let model = ChapterFixture.encoded("lexical_two_words")
+		let model = ChapterFixture.named("lexical_two_words")
 		let linked = ScriptureTextStyler().attributedString(for: model, theme: ScriptureTextTheme(lexicalLinks: true))
 		let text = linked.string as NSString
 		let beginning = text.range(of: "beginning"), god = text.range(of: "God")
@@ -255,7 +254,7 @@ extension ScriptureTextStylerTests {
 	/// sheet's look, superscript is raised and smaller in the text's own colour, and a ruby base carries its gloss, drawn over it, with
 	/// room made above its paragraph's lines; its own look is unchanged.
 	func testUSFMRolesSuperscriptAndRuby() throws {
-		let model = ChapterFixture.encoded("usfm_roles")
+		let model = ChapterFixture.named("usfm_roles")
 		let theme = ScriptureTextTheme()
 		let styled = ScriptureTextStyler().attributedString(for: model, theme: theme)
 		let text = styled.string as NSString

@@ -5,16 +5,11 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
-#if SKIP
-
-// On Android the viewer is the Compose one, `scripture.viewer.compose.ScriptureViewer` (`Android/scriptureviewer`, its Kotlin linked into
-// `Skip/`), which a native Android app calls directly.
-
-#elseif canImport(UIKit)
+#if canImport(UIKit)
 
 import SwiftUI
 import UIKit
-import ScriptureText
+import eBiblia
 
 /// The scripture viewer, as a SwiftUI view (plan D157, ScriptureViewerContract.md): the iOS realisation of the contract. It takes the text
 /// and the values of the contract and reports through its events; the TextKit 2 text view (`ScriptureTextView`) does the drawing
@@ -25,14 +20,14 @@ import ScriptureText
 /// ```
 public struct ScriptureViewer: UIViewRepresentable {
 
-    var text: ScriptureText
+    var text: EbScriptureText
     var theme: ScriptureViewerTheme
     var highlights: ScriptureHighlights
     var configuration: ScriptureViewerConfiguration
     var controller: ScriptureViewerController?
     var events: ScriptureViewerEvents
 
-    public init(text: ScriptureText, theme: ScriptureViewerTheme = ScriptureViewerTheme(), highlights: ScriptureHighlights = ScriptureHighlights(),
+    public init(text: EbScriptureText, theme: ScriptureViewerTheme = ScriptureViewerTheme(), highlights: ScriptureHighlights = ScriptureHighlights(),
                 configuration: ScriptureViewerConfiguration = ScriptureViewerConfiguration(), controller: ScriptureViewerController? = nil,
                 events: ScriptureViewerEvents = ScriptureViewerEvents()) {
         self.text = text
@@ -73,7 +68,7 @@ public struct ScriptureViewer: UIViewRepresentable {
         fileprivate weak var view: ScriptureTextView?
         private var events = ScriptureViewerEvents()
         private var controller: ScriptureViewerController?
-        private var shown: (text: ScriptureText, theme: ScriptureViewerTheme)?
+        private var shown: (text: EbScriptureText, theme: ScriptureViewerTheme)?
         private var painted: ScriptureHighlights?
         private var insets: (top: Double, bottom: Double)?
         private var shownNow = false
@@ -207,12 +202,12 @@ extension ScriptureViewerController {
 #elseif canImport(SwiftUI)
 
 import SwiftUI
-import ScriptureText
+import eBiblia
 
 /// A placeholder on macOS, where there is no viewer yet: the same name and values as on iOS and Android, so that code shared between
-/// them builds on a Mac (Skip builds an app's Swift there to transpile it, and a Mac test run builds it too). It shows nothing.
+/// them builds on a Mac (a Mac test run builds it too). It shows nothing.
 public struct ScriptureViewer: View {
-    public init(text: ScriptureText, theme: ScriptureViewerTheme = ScriptureViewerTheme(), highlights: ScriptureHighlights = ScriptureHighlights(),
+    public init(text: EbScriptureText, theme: ScriptureViewerTheme = ScriptureViewerTheme(), highlights: ScriptureHighlights = ScriptureHighlights(),
                 configuration: ScriptureViewerConfiguration = ScriptureViewerConfiguration(), controller: ScriptureViewerController? = nil,
                 events: ScriptureViewerEvents = ScriptureViewerEvents()) {}
 

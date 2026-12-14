@@ -9,7 +9,7 @@ on:
   # run by hand: the Actions tab's "Run workflow", or `gh workflow run CI --ref main`
   workflow_dispatch:
 
-# The two platforms the package is for: iOS, and Android through Skip.
+# The two viewers, each over eBiblia's text model: the iOS one (the Swift package), and the Android one (Android/).
 jobs:
   ios:
     name: Tests on iOS
@@ -18,55 +18,49 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
-      # Every test target of the package, on an iPhone simulator (the first one the runner has), and the viewer built for iOS on the way.
-      # The package is a Skip package: Xcode asks for its build plugin to be trusted before it runs it, and on CI that is the flag.
+      # Every test target of the package (the viewer in a window, the contract, the package's guards) on an iPhone simulator, the
+      # first one the runner has, and the viewer built for iOS on the way.
       - name: Tests on the iOS simulator
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json, sys
           devices = json.load(sys.stdin)['devices']
           print(next(d['udid'] for runtime, list in devices.items() if 'iOS' in runtime for d in list if d['name'].startswith('iPhone')))")
-          xcodebuild test -scheme ScriptureViewer-Package -destination "id=$DEVICE" -skipPackagePluginValidation
+          xcodebuild test -scheme ScriptureViewer -destination "id=$DEVICE"
 
   android:
-    name: Tests on Android
-    runs-on: macos-15
+    name: Android build and contract tests
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"   # Robolectric needs Java 21 for Android SDK 36 (the Kotlin tests run on it)
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.1"   # the version the Kotlin tests were run with locally
+          java-version: "21"
       - name: Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
-      # The Kotlin parity tests (Transpile/README.md): each test target runs as Swift and, through Skip, as Kotlin on an Android
-      # runtime on the JVM; the Kotlin results must match the Swift ones. (The viewer's instrumented tests need an emulator, which
-      # these runners cannot run: they are the next job, on Linux.)
-      - name: Kotlin parity tests
-        working-directory: Transpile
-        run: swift test
+      - name: eBiblia's Android library
+        run: Android/tools/fetch-ebiblia.sh
+      # The contract's rules on the JVM (the controller, the bar rule); the library, its instrumented tests and the demo built, the
+      # demo as a minified release, as an app would be; the library's Maven folder, as a release publishes it.
+      - name: Build and test
+        working-directory: Android
+        run: >
+          ./gradlew --no-daemon :scriptureviewer:testDebugUnitTest :scriptureviewer:assembleRelease
+          :scriptureviewer:compileDebugAndroidTestKotlin :demo:assembleRelease :scriptureviewer:publishReleasePublicationToReleaseRepository
 
   android-emulator:
     name: Viewer on an Android emulator
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The Android project takes the core's Kotlin from what Skip writes when the package is built: only the core's targets, which
-      # build on Linux (the viewer target's iOS side needs UIKit). The runner's own Swift; Skip's build tool has a Linux version.
-      - name: Transpile the core to Kotlin
-        run: |
-          swift --version
-          swift build --target ScriptureText
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"   # Robolectric needs Java 21 for Android SDK 36 (the Kotlin tests run on it)
+          java-version: "21"
       - name: Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+      - name: eBiblia's Android library
+        run: Android/tools/fetch-ebiblia.sh
       - name: Enable KVM group perms
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -8,12 +8,12 @@
 #if canImport(UIKit)
 
 import UIKit
-import ScriptureText
+import eBiblia
 
 /// Presentation settings for the native scripture reader.
 ///
 /// Combines user preferences (font, size, night mode), device traits (iPad) and
-/// the module's writing direction with a `ScriptureStyleSheet` to produce the
+/// the module's writing direction with a `EbStyleSheet` to produce the
 /// colours, fonts and paragraph styles used when rendering scripture text.
 ///
 /// The defaults reproduce the look of the legacy HTML reader so the two renderers stay
@@ -50,13 +50,13 @@ public struct ScriptureTextTheme {
 	public let rightToLeft: Bool
 	/// When set, replaces the classic rules and is used as-is, including its
 	/// own line height (the iPad line-height rule is not applied to it).
-	package let customStyleSheet: ScriptureStyleSheet?
+	package let customStyleSheet: EbStyleSheet?
 
 	// MARK: - Resolved values
 
 	/// The portable rules this theme realises (plan D41): the custom sheet if
 	/// given, otherwise the shared classic sheet with the legacy line height.
-	package let styleSheet: ScriptureStyleSheet
+	package let styleSheet: EbStyleSheet
 	/// The body font, resolved once; falls back to the system font if
 	/// `fontName` is not installed.
 	public let bodyFont: UIFont
@@ -68,7 +68,7 @@ public struct ScriptureTextTheme {
 	     fontSize: CGFloat = ScriptureTextTheme.defaultFontSize,
 	     isPad: Bool = false,
 	     rightToLeft: Bool = false,
-	     customStyleSheet: ScriptureStyleSheet? = nil,
+	     customStyleSheet: EbStyleSheet? = nil,
 	     page: ScriptureViewerPage = .white,
 	     lexicalLinks: Bool = false) {
 		self.nightMode = nightMode
@@ -83,7 +83,7 @@ public struct ScriptureTextTheme {
 		if let customStyleSheet {
 			self.styleSheet = customStyleSheet
 		} else {
-			var sheet = ScriptureStyleSheet.classic
+			var sheet = EbStyleSheet.classic
 			sheet.lineHeight = isPad ? ScriptureTextTheme.padLineHeight : ScriptureTextTheme.phoneLineHeight
 			self.styleSheet = sheet
 		}
@@ -105,7 +105,7 @@ public struct ScriptureTextTheme {
 
 	/// What a highlight style looks like: yellow with black text for a search hit; for a bookmark, the folder's colour at
 	/// `bookmarkHighlightAlpha`, with the text keeping its own colour (black by day, white at night).
-	package func highlightAttributes(for style: HighlightStyle) -> [NSAttributedString.Key: Any] {
+	package func highlightAttributes(for style: EbHighlightStyle) -> [NSAttributedString.Key: Any] {
 		if style.name == "bookmark", let hex = style.colour, let colour = Self.colour(fromHex: hex) {
 			return [.backgroundColor: colour.withAlphaComponent(Self.bookmarkHighlightAlpha)]
 		}
@@ -139,7 +139,7 @@ public struct ScriptureTextTheme {
 
 	/// The platform realisation of a colour role. Night mode is handled here,
 	/// never in the style sheet rules.
-	package func color(for role: ScriptureStyleSheet.ColorRole) -> UIColor {
+	package func color(for role: EbStyleSheet.ColorRole) -> UIColor {
 		switch role {
 		case .text: return textColor
 		case .marker: return markerColor
@@ -160,11 +160,11 @@ public struct ScriptureTextTheme {
 	package var superscriptFontSize: CGFloat { fontSize(for: styleSheet.verseNumber) }
 	package var superscriptBaselineOffset: CGFloat { baselineOffset(for: styleSheet.verseNumber) }
 
-	package func fontSize(for superscript: ScriptureStyleSheet.Superscript) -> CGFloat {
+	package func fontSize(for superscript: EbStyleSheet.Superscript) -> CGFloat {
 		(fontSize * CGFloat(superscript.sizeScale)).rounded()
 	}
 
-	package func baselineOffset(for superscript: ScriptureStyleSheet.Superscript) -> CGFloat {
+	package func baselineOffset(for superscript: EbStyleSheet.Superscript) -> CGFloat {
 		(fontSize * CGFloat(superscript.raise)).rounded()
 	}
 
@@ -190,7 +190,7 @@ public struct ScriptureTextTheme {
 	/// The paragraph style for one resolved block: em rules become points here,
 	/// and trailing alignment becomes left or right by the module's writing
 	/// direction.
-	package func paragraphStyle(for block: ResolvedBlock) -> NSParagraphStyle {
+	package func paragraphStyle(for block: EbResolvedBlock) -> NSParagraphStyle {
 		let style = baseParagraphStyle(fontSize: (fontSize * CGFloat(block.style.sizeScale)).rounded())
 		switch block.style.alignment {
 		case .leading: style.alignment = .natural

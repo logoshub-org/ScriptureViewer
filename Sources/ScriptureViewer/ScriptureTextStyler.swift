@@ -8,9 +8,9 @@
 #if canImport(UIKit)
 
 import UIKit
-import ScriptureText
+import eBiblia
 
-/// ScriptureText → NSAttributedString (plan Phase 3b): resolves the model's
+/// EbScriptureText → NSAttributedString (plan Phase 3b): resolves the model's
 /// semantic spans to fonts, colours and paragraph styles through ScriptureTextTheme,
 /// and sets the custom keys tap routing and verse tracking need. The iOS half
 /// of the `UniversalAttributedString` idea (D31); Android's counterpart maps
@@ -48,7 +48,7 @@ package struct ScriptureTextStyler {
 		override package var hash: Int { text.hashValue }
 	}
 
-	package func attributedString(for scripture: ScriptureText, theme: ScriptureTextTheme) -> NSAttributedString {
+	package func attributedString(for scripture: EbScriptureText, theme: ScriptureTextTheme) -> NSAttributedString {
 		let result = NSMutableAttributedString(string: scripture.text, attributes: [
 			.font: theme.bodyFont,
 			.foregroundColor: theme.textColor,
@@ -76,7 +76,7 @@ package struct ScriptureTextStyler {
 
 		// Marker runs set their own size from the body size, so they go last: SWORD's HTML wraps
 		// a Strong's number in `<small>`, and a later `.small` span must not undo the marker size.
-		let isMarker: (ScriptureText.Span) -> Bool = {
+		let isMarker: (EbScriptureText.Span) -> Bool = {
 			switch $0.attribute {
 			case .strongs, .morph, .footnote: return true
 			default: return false
@@ -177,7 +177,7 @@ package struct ScriptureTextStyler {
 
 	/// Strong's, morph and footnote markers: a raised, smaller, coloured run, per the sheet.
 	private func styleMarker(in text: NSMutableAttributedString, range: NSRange,
-	                         theme: ScriptureTextTheme, style: ScriptureStyleSheet.Superscript) {
+	                         theme: ScriptureTextTheme, style: EbStyleSheet.Superscript) {
 		setFontSize(theme.fontSize(for: style), in: text, range: range)
 		if style.italic { addTraits(.traitItalic, to: text, range: range) }
 		text.addAttributes([

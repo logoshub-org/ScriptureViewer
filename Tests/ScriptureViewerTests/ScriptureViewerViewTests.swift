@@ -8,7 +8,6 @@
 #if canImport(UIKit)
 import XCTest
 import SwiftUI
-import ScriptureText
 @testable import ScriptureViewer
 
 /// The SwiftUI `ScriptureViewer`, the iOS realisation of the viewer contract (plan D157): what goes in reaches the text view, and
@@ -16,10 +15,10 @@ import ScriptureText
 @MainActor
 final class ScriptureViewerViewTests: XCTestCase {
 
-	private func chapter(verses: Int = 3) -> ScriptureText {
+	private func chapter(verses: Int = 3) -> EbScriptureText {
 		var text = ""
-		var spans: [ScriptureText.Span] = []
-		var ranges: [ScriptureText.VerseRange] = []
+		var spans: [EbScriptureText.Span] = []
+		var ranges: [EbScriptureText.VerseRange] = []
 		for verse in 1...verses {
 			let start = text.utf16.count
 			let marker = String(verse)
@@ -27,8 +26,8 @@ final class ScriptureViewerViewTests: XCTestCase {
 			spans.append(.init(start: start, length: marker.utf16.count, attribute: .verseNumber(verse)))
 			ranges.append(.init(verse: verse, start: start, length: text.utf16.count - start))
 		}
-		return ScriptureText(text: text, spans: spans, verses: ranges,
-		                     identity: PassageIdentity(work: "KJV", versification: "KJV", book: "Gen", chapter: 1))
+		return EbScriptureText(text: text, spans: spans, verses: ranges,
+		                     identity: EbPassageIdentity(work: "KJV", versification: "KJV", book: "Gen", chapter: 1))
 	}
 
 	private func show(_ viewer: ScriptureViewer, width: CGFloat = 320, height: CGFloat = 568) -> (UIHostingController<ScriptureViewer>, UIWindow) {
@@ -144,12 +143,12 @@ final class ScriptureViewerViewTests: XCTestCase {
 	}
 
 	func testATapOnATargetIsAnEventWithItsTarget() throws {
-		var tapped: TapTarget?
+		var tapped: EbTapTarget?
 		var events = ScriptureViewerEvents()
 		events.onTap = { tapped = $0 }
 		let (host, _) = show(ScriptureViewer(text: chapter(), events: events))
 		let view = try XCTUnwrap(textView(in: host.view))
-		let target = TapTarget(kind: .verse, key: "2", context: .init(offset: 5, verse: 2))
+		let target = EbTapTarget(kind: .verse, key: "2", context: .init(offset: 5, verse: 2))
 		view.onTap?(target)
 		XCTAssertEqual(tapped, target)
 	}

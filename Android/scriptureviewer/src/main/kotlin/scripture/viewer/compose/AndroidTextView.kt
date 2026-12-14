@@ -35,17 +35,17 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.widget.NestedScrollView
-import scripture.text.Highlight
-import scripture.text.HighlightStyle
-import scripture.text.ScriptureBarScrollRule
-import scripture.text.ScriptureHighlights
-import scripture.text.ScriptureMenuItem
-import scripture.text.ScriptureSelection
-import scripture.text.ScriptureText
-import scripture.text.ScriptureViewerGesture
-import scripture.text.ScriptureViewerPull
-import scripture.text.TapKind
-import scripture.text.TapTarget
+import org.logoshub.ebiblia.EbHighlight
+import org.logoshub.ebiblia.EbHighlightStyle
+import org.logoshub.ebiblia.EbScriptureText
+import org.logoshub.ebiblia.EbTapKind
+import org.logoshub.ebiblia.EbTapTarget
+import scripture.viewer.ScriptureBarScrollRule
+import scripture.viewer.ScriptureHighlights
+import scripture.viewer.ScriptureMenuItem
+import scripture.viewer.ScriptureSelection
+import scripture.viewer.ScriptureViewerGesture
+import scripture.viewer.ScriptureViewerPull
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -66,7 +66,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     // What the host listens to (the Compose viewer turns these into the contract's events).
 
     /** A tap on something interactive: a marker, a link, a verse number, a word with lexical data. */
-    var onTap: ((TapTarget) -> Unit)? = null
+    var onTap: ((EbTapTarget) -> Unit)? = null
     /** The selection changed: its start and length in UTF-16 units (length 0: nothing is selected). */
     var onSelectionChange: ((Int, Int) -> Unit)? = null
     /** Items the host adds to the selection menu, and the choice of one with the selection it was chosen on. */
@@ -118,7 +118,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     internal val textView = ReaderTextView(context)
 
     private val density = resources.displayMetrics.density
-    private var scripture: ScriptureText? = null
+    private var scripture: EbScriptureText? = null
     private var theme: ScriptureTextTheme? = null
     private var metricsSpan: ParagraphMetricsSpan? = null
     private var barScrollRule = ScriptureBarScrollRule()
@@ -176,7 +176,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     /** The text on show (tests, and hosts that need to know what the screen holds). */
     val displayedText: String get() = scripture?.text ?: ""
 
-    fun display(scripture: ScriptureText, theme: ScriptureTextTheme) {
+    fun display(scripture: EbScriptureText, theme: ScriptureTextTheme) {
         // The first text a view shows (the app opening, a tab first shown) leaves the bar as it is: the reader is finding their way. An
         // empty text (a host's placeholder while it reads the first) is not a text on show.
         val replacing = this.scripture?.text?.isNotEmpty() == true
@@ -313,7 +313,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         val scripture = scripture ?: return null
         val layout = textView.layout ?: return null
         // A verse of a bridge scrolls to the bridge.
-        val range = scripture.verseRange(containing = verse) ?: return null
+        val range = scripture.verseRange(verse) ?: return null
         val line = layout.getLineForOffset(range.start.coerceIn(0, layout.text.length))
         return textView.totalPaddingTop + layout.getLineTop(line) + (metricsSpan?.spaceAbove(layout.getLineStart(line)) ?: 0)
     }
@@ -340,7 +340,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     fun frameOfVerse(verse: Int): Rect? {
         val scripture = scripture ?: return null
         val layout = textView.layout ?: return null
-        val range = scripture.verseRange(containing = verse) ?: return null
+        val range = scripture.verseRange(verse) ?: return null
         val line = layout.getLineForOffset(range.start.coerceIn(0, layout.text.length))
         val origin = IntArray(2)
         textView.getLocationInWindow(origin)
@@ -357,11 +357,11 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     internal fun verseAtTop(): Int {
         val scripture = scripture ?: return 1
         val layout = textView.layout ?: return 1
-        if (scripture.verses.isEmpty) return 1
+        if (scripture.verses.isEmpty()) return 1
         val line = layout.getLineForVertical(max(scroll.scrollY - textView.totalPaddingTop, 0))
         val lineStart = layout.getLineStart(line)
         val lineEnd = layout.getLineEnd(line)
-        var verse = scripture.verses.first!!.verse
+        var verse = scripture.verses.first().verse
         for (range in scripture.verses) {
             if (range.start <= lineStart) {
                 verse = range.verse
@@ -497,8 +497,8 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
 
     // MARK: Highlights
 
-    private var bookmarkHighlights: List<Highlight> = emptyList()
-    private var searchHighlights: List<Highlight> = emptyList()
+    private var bookmarkHighlights: List<EbHighlight> = emptyList()
+    private var searchHighlights: List<EbHighlight> = emptyList()
     private val paintedSpans = ArrayList<Any>()
     private val dimSpans = ArrayList<Any>()
     /** The ranges painted now, as start and length (tests). */
@@ -511,7 +511,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     /** Bookmarked verses, each in its folder's colour (`#RRGGBB`, or empty for none). Search highlights stay. */
     fun setBookmarkHighlights(verses: List<Int>, hexColours: List<String>) {
         bookmarkHighlights = verses.zip(hexColours).map { (verse, hex) ->
-            Highlight(Highlight.Target.verse(verse), style = HighlightStyle.bookmark(colour = hex.ifEmpty { null }))
+            EbHighlight(EbHighlight.Target.Verse(verse), style = EbHighlightStyle.bookmark(colour = hex.ifEmpty { null }))
         }
         applyHighlights()
     }
@@ -519,7 +519,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     /** Paints what a search found. Replaces the previous search's marks; bookmark highlights stay. */
     fun setSearchMarks(marks: List<ScriptureHighlights.Mark>) {
         searchHighlights = marks.map {
-            Highlight(Highlight.Target.range(start = it.start, length = it.length), style = HighlightStyle.search)
+            EbHighlight(EbHighlight.Target.Range(start = it.start, length = it.length), style = EbHighlightStyle.SEARCH)
         }
         applyHighlights()
     }
@@ -540,7 +540,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
 
         // The focus: the text outside the verse at a third of its colour.
         val dimmed = ArrayList<Pair<Int, Int>>()
-        focusedVerse?.let { focused -> scripture.verseRange(containing = focused) }?.let { verse ->
+        focusedVerse?.let { focused -> scripture.verseRange(focused) }?.let { verse ->
             val start = min(verse.start, length)
             val end = min(verse.start + verse.length, length)
             if (start > 0) dimmed.add(0 to start)
@@ -554,7 +554,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         dimmedRanges = dimmed
 
         val painted = ArrayList<Pair<Int, Int>>()
-        for (highlight in scripture.resolve(highlights = skip.lib.Array(bookmarkHighlights + searchHighlights))) {
+        for (highlight in scripture.resolve(bookmarkHighlights + searchHighlights)) {
             val start = highlight.start
             val end = highlight.start + highlight.length
             if (start < 0 || end > length || end <= start) continue
@@ -572,7 +572,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     // MARK: Taps
 
     /** The tap target under a point of the text view, or null. */
-    internal fun tapTarget(x: Float, y: Float): TapTarget? {
+    internal fun tapTarget(x: Float, y: Float): EbTapTarget? {
         val scripture = scripture ?: return null
         val layout = textView.layout ?: return null
         val length = min(scripture.text.length, layout.text.length)
@@ -587,15 +587,15 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         // or two wide and sits against a word, which may itself be tappable: within the slack the small target wins, so "1In"
         // opens verse 1's menu.
         val slack = tapSlackDp * density
-        var word: TapTarget? = null
+        var word: EbTapTarget? = null
         for (candidate in intArrayOf(offset, offset - 1, offset - 2, offset + 1)) {
             if (candidate < 0 || candidate >= length) continue
             val rect = rectOfCharacter(candidate) ?: continue
             val squarely = rect.contains(pointX, pointY)
             rect.inset(-slack, -slack)
             if (!rect.contains(pointX, pointY)) continue
-            val target = scripture.tapTarget(atUTF16Offset = candidate) ?: continue
-            if (target.kind != TapKind.word) return target
+            val target = scripture.tapTarget(candidate) ?: continue
+            if (target.kind != EbTapKind.WORD) return target
             // A word is taken as before (the caret's character or the one before it); others only when tapped squarely.
             if (word == null && (candidate == offset || candidate == offset - 1 || squarely)) word = target
         }
@@ -638,7 +638,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     internal fun reportPlainTap(x: Float, y: Float) {
         if (touchBeganWithSelection || touchBeganWhileScrolling || textView.hasSelection()) return
         clearVerseFocus()          // a short chapter cannot scroll, so a tap on the text ends the focus too
-        tapTarget(x, y)?.let { target -> if (target.kind != TapKind.word) return }
+        tapTarget(x, y)?.let { target -> if (target.kind != EbTapKind.WORD) return }
         // A tap leaves the host's bar as it is (0.2.10, as iOS's 0.2.8): the bar follows the scroll and a push past the end, and
         // the host decides what a plain tap does (Automatic Fullscreen). `canHideChrome` is no longer asked.
         onGesture?.invoke(ScriptureViewerGesture.plainTap)
@@ -900,7 +900,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
     fun selection(start: Int, length: Int): ScriptureSelection? {
         val scripture = scripture ?: return null
         if (length <= 0) return null
-        return ScriptureSelection(start = start, length = length, verses = scripture.copiedText(utf16Start = start, length = length).verses)
+        return ScriptureSelection(start = start, length = length, verses = scripture.copiedText(start, length).verses)
     }
 
     val selectedRange: Pair<Int, Int>
@@ -930,7 +930,7 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         val scripture = scripture ?: return null
         val (start, length) = selectedRange
         if (length <= 0) return null
-        val copied = scripture.copiedText(utf16Start = start, length = length)
+        val copied = scripture.copiedText(start, length)
         if (!copied.takesInVerseNumber) return copied.text
         val verses = copied.verses ?: return copied.text
         val reference = copyReference?.invoke(verses.start, verses.endInclusive)
@@ -1018,13 +1018,6 @@ internal class ScriptureTextView(context: Context) : FrameLayout(context) {
         private const val hostMenuGroup = 0x5356
         private const val hostMenuFirstId = 0x53560000
     }
-}
-
-/** A Kotlin list of what a collection of the core holds. */
-internal fun <Element> kotlinList(elements: Iterable<Element>): List<Element> {
-    val list = ArrayList<Element>()
-    for (element in elements) list.add(element)
-    return list
 }
 
 /** The scroll view behind the reader. */

@@ -1,9 +1,9 @@
 # Test modules
 
 Real module files, in the on-disk format SWORD uses. Until 0.3.3 the package's own parsers were tested on them here. From
-0.4.0 the package parses nothing (the host's library does), and these are the source of the tests' encoded text: eBiblia's
-`encoded_fixtures` example reads the KJV, TFG and the USFM KJV from this folder and writes the fixtures
-(`Tests/ScriptureViewerTests/Fixtures`, `Transpile/Tests/ScriptureTextTests/Resources`). No test reads them directly.
+0.4.0 the package parses nothing (the host's library does), and these are the source of the tests' texts: eBiblia's
+`encoded_fixtures` example reads the KJV, TFG and the USFM KJV from this folder and writes the chapters the fixtures were made from
+(`Tests/ScriptureViewerTests/Fixtures`, eBiblia's text JSON from 0.7.0). No test reads them directly.
 
 | Folder | Module | Driver and markup | Licence stated in its `.conf` | Notes |
 |---|---|---|---|---|

@@ -13,14 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import scripture.text.ScriptureHighlights
-import scripture.text.ScriptureText
-import scripture.text.ScriptureViewerChromeRequest
-import scripture.text.ScriptureViewerConfiguration
-import scripture.text.ScriptureViewerController
-import scripture.text.ScriptureViewerDriver
-import scripture.text.ScriptureViewerEvents
-import scripture.text.ScriptureViewerTheme
+import org.logoshub.ebiblia.EbScriptureText
+import scripture.viewer.ScriptureHighlights
+import scripture.viewer.ScriptureViewerChromeRequest
+import scripture.viewer.ScriptureViewerConfiguration
+import scripture.viewer.ScriptureViewerController
+import scripture.viewer.ScriptureViewerDriver
+import scripture.viewer.ScriptureViewerEvents
+import scripture.viewer.ScriptureViewerTheme
 
 /**
  * The scripture viewer, as a composable (plan D157 and D185, ScriptureViewerContract.md): the Android realisation of the contract.
@@ -37,7 +37,7 @@ import scripture.text.ScriptureViewerTheme
  */
 @Composable
 fun ScriptureViewer(
-    text: ScriptureText,
+    text: EbScriptureText,
     modifier: Modifier = Modifier,
     theme: ScriptureViewerTheme = ScriptureViewerTheme(),
     highlights: ScriptureHighlights = ScriptureHighlights(),
@@ -78,8 +78,8 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
     private var insets: Pair<Double, Double>? = null
 
     /** What the text on show was styled from: a change of any of them styles it again. */
-    private class Shown(val text: ScriptureText, val theme: ScriptureViewerTheme, val density: Float, val fontScale: Float) {
-        fun matches(text: ScriptureText, theme: ScriptureViewerTheme, density: Float, fontScale: Float): Boolean =
+    private class Shown(val text: EbScriptureText, val theme: ScriptureViewerTheme, val density: Float, val fontScale: Float) {
+        fun matches(text: EbScriptureText, theme: ScriptureViewerTheme, density: Float, fontScale: Float): Boolean =
             this.density == density && this.fontScale == fontScale && this.theme == theme && (this.text === text || this.text == text)
     }
 
@@ -106,7 +106,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
         view.onPull = { pull -> events.onPull?.invoke(pull) }
     }
 
-    fun apply(text: ScriptureText, theme: ScriptureViewerTheme, highlights: ScriptureHighlights, configuration: ScriptureViewerConfiguration,
+    fun apply(text: EbScriptureText, theme: ScriptureViewerTheme, highlights: ScriptureHighlights, configuration: ScriptureViewerConfiguration,
               controller: ScriptureViewerController?, events: ScriptureViewerEvents) {
         this.events = events
         if (this.controller !== controller) {
@@ -116,7 +116,7 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
         if (controller != null && controller.driver !== this) controller.driver = this
 
         view.pullChangesChapter = configuration.pullChangesChapter
-        view.menuItems = kotlinList(configuration.menuItems)
+        view.menuItems = configuration.menuItems
         view.hostSelectionMenu = configuration.hostSelectionMenu
         view.reportsDragEnd = configuration.reportsDragEnd
         view.barShowsOnScrollUp = configuration.barShowsOnScrollUp
@@ -162,9 +162,9 @@ internal class ScriptureViewerBridge(val view: ScriptureTextView) : ScriptureVie
     }
 
     private fun paint(highlights: ScriptureHighlights) {
-        val bookmarks = kotlinList(highlights.bookmarks)
+        val bookmarks = highlights.bookmarks
         view.setBookmarkHighlights(verses = bookmarks.map { it.verse }, hexColours = bookmarks.map { it.hexColour })
-        view.setSearchMarks(kotlinList(highlights.searchMarks))
+        view.setSearchMarks(highlights.searchMarks)
     }
 
     /** The view is going away, or has been given another controller: the old one no longer drives it. */

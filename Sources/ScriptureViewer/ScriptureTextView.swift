@@ -8,7 +8,7 @@
 #if canImport(UIKit)
 
 import UIKit
-import ScriptureText
+import eBiblia
 
 /// What the reading view reports to its host: scrolling, the end of the chapter, taps and swipes, and the
 /// selection menu's choices.
@@ -53,7 +53,7 @@ extension ScriptureTextViewDelegate {
 }
 
 /// The native reading surface (plan Phase 4): a TextKit 2 UITextView showing a
-/// styled ScriptureText, with verse-exact scrolling, current-verse tracking,
+/// styled EbScriptureText, with verse-exact scrolling, current-verse tracking,
 /// the legacy pull-to-navigate thresholds and auto-fullscreen behaviour.
 ///
 /// Layout rules (plan U2): no UIScreen/status-bar/orientation APIs; the view
@@ -107,7 +107,7 @@ public final class ScriptureTextView: UIView {
 	private let styler = ScriptureTextStyler()
 	/// Draws the underlines of words shown as links (TextKit 2 holds its delegate weakly).
 	private let linkUnderlines = LinkUnderlineLayout()
-	private var scripture: ScriptureText?
+	private var scripture: EbScriptureText?
 	private var currentTheme = ScriptureTextTheme()
 	/// The styled text before any highlight, to put back what a highlight covered.
 	private var baseText: NSAttributedString?
@@ -116,7 +116,7 @@ public final class ScriptureTextView: UIView {
 
 	/// Called for a tap on something interactive (a marker, a link, a verse number, a word with
 	/// lexical data); plain text and taps while text is selected do not call it (plan D58).
-	package var onTap: ((TapTarget) -> Void)?
+	package var onTap: ((EbTapTarget) -> Void)?
 	/// The SwiftUI `ScriptureViewer` listens through these (the contract's events, plan D157): the selection changed, an item the
 	/// host added to the selection menu was chosen, and the scroll rule's wish for the host's bars (true: hide). The
 	/// bars are the host's business: the view only asks.
@@ -166,7 +166,7 @@ public final class ScriptureTextView: UIView {
 	}
 
 	/// The tap target under a point of the text view's content, or nil.
-	package func tapTarget(at point: CGPoint) -> TapTarget? {
+	package func tapTarget(at point: CGPoint) -> EbTapTarget? {
 		guard let scripture, !scripture.text.isEmpty else { return nil }
 		let position = textView.closestPosition(to: point)
 		guard let position else { return nil }
@@ -176,7 +176,7 @@ public final class ScriptureTextView: UIView {
 		// one further along, so try the characters around it.
 		// A verse number or a note marker is a character or two wide and sits against a word, which may itself be
 		// tappable (a word with Strong's numbers): within the slack the small target wins, so "1In" opens verse 1's menu.
-		var word: TapTarget?
+		var word: EbTapTarget?
 		for candidate in [offset, offset - 1, offset - 2, offset + 1] where candidate >= 0 && candidate < scripture.text.utf16.count {
 			guard let rect = rectOfCharacter(atUTF16Offset: candidate), rect.insetBy(dx: -6, dy: -6).contains(point),
 			      let target = scripture.tapTarget(atUTF16Offset: candidate) else { continue }
@@ -226,7 +226,7 @@ public final class ScriptureTextView: UIView {
 		return verses.lowerBound...verses.upperBound
 	}
 
-	private func formatted(_ copied: ScriptureText.CopiedText) -> String {
+	private func formatted(_ copied: EbCopiedText) -> String {
 		guard copied.takesInVerseNumber, let verses = copied.verses, let reference = copyReference?(verses.lowerBound, verses.upperBound),
 		      !reference.isEmpty else { return copied.text }
 		return reference + "\n" + copied.text
@@ -320,7 +320,7 @@ public final class ScriptureTextView: UIView {
 
 	// MARK: Content
 
-	public func display(_ scripture: ScriptureText, theme: ScriptureTextTheme) {
+	public func display(_ scripture: EbScriptureText, theme: ScriptureTextTheme) {
 		// The first text a view shows (the app opening, a tab first shown) leaves the bar as it is: the reader is finding their way.
 		let replacing = self.scripture != nil
 		self.scripture = scripture
@@ -429,24 +429,24 @@ public final class ScriptureTextView: UIView {
 	// MARK: Highlights (plan D38)
 
 	/// What is marked now, kept so a restyle can paint it again.
-	private var highlights: [Highlight] = []
-	private var paintedHighlights: [ResolvedHighlight] = []
+	private var highlights: [EbHighlight] = []
+	private var paintedHighlights: [EbResolvedHighlight] = []
 	/// Whatever the host last asked for, by source, so bookmarks and a search can come and go separately.
-	private var bookmarkHighlights: [Highlight] = []
-	private var searchHighlights: [Highlight] = []
+	private var bookmarkHighlights: [EbHighlight] = []
+	private var searchHighlights: [EbHighlight] = []
 
 	/// Bookmarked verses, each in its folder's colour (`#RRGGBB`, or empty for none). Replaces the
 	/// previous bookmark highlights; search highlights stay.
 	public func setBookmarkHighlights(verses: [NSNumber], hexColours: [String]) {
 		bookmarkHighlights = zip(verses, hexColours).map { verse, hex in
-			Highlight(.verse(verse.intValue), style: .bookmark(colour: hex.isEmpty ? nil : hex))
+			EbHighlight(.verse(verse.intValue), style: .bookmark(colour: hex.isEmpty ? nil : hex))
 		}
 		applyHighlights()
 	}
 
 	/// Paints what a search found. Replaces the previous search's marks; bookmark highlights stay.
 	public func setSearchMarks(_ marks: [ScriptureHighlights.Mark]) {
-		searchHighlights = marks.map { Highlight(.range(start: $0.start, length: $0.length), style: .search) }
+		searchHighlights = marks.map { EbHighlight(.range(start: $0.start, length: $0.length), style: .search) }
 		applyHighlights()
 	}
 
@@ -508,7 +508,7 @@ public final class ScriptureTextView: UIView {
 	}
 
 	/// The ranges painted now (tests).
-	package var paintedHighlightRanges: [ResolvedHighlight] { paintedHighlights }
+	package var paintedHighlightRanges: [EbResolvedHighlight] { paintedHighlights }
 
 	/// RTL modules: flipped layout direction (plan Phase 4).
 	public var rightToLeft = false {

@@ -23,20 +23,21 @@ import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.StyleSpan
 import android.text.style.UpdateAppearance
-import scripture.text.ScriptureStyleSheet
-import scripture.text.ScriptureText
+import org.logoshub.ebiblia.EbScriptureText
+import org.logoshub.ebiblia.EbScriptureText.Attribute
+import org.logoshub.ebiblia.EbStyleSheet
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * ScriptureText to a `Spannable`: resolves the model's semantic spans to sizes, styles, colours and paragraph rules through a
- * [ScriptureTextTheme]. The Android half of the iOS `ScriptureTextStyler`. Taps are not marked in the text: the view finds the
+ * eBiblia's text (`EbScriptureText`) to a `Spannable`: resolves the model's semantic spans to sizes, styles, colours and paragraph rules
+ * through a [ScriptureTextTheme]. The Android half of the iOS `ScriptureTextStyler`. Taps are not marked in the text: the view finds the
  * character under a tap and asks the model what it is.
  */
 internal object ScriptureTextStyler {
 
-    fun spannable(scripture: ScriptureText, theme: ScriptureTextTheme): SpannableStringBuilder {
+    fun spannable(scripture: EbScriptureText, theme: ScriptureTextTheme): SpannableStringBuilder {
         val text = scripture.text
         val result = SpannableStringBuilder(text)
         val length = result.length
@@ -45,7 +46,7 @@ internal object ScriptureTextStyler {
 
         // Paragraph roles resolve against the portable sheet, once, for every platform.
         val paragraphs = ArrayList<ParagraphMetricsSpan.Paragraph>()
-        for (block in sheet.resolveBlocks(in_ = scripture)) {
+        for (block in sheet.resolveBlocks(scripture)) {
             val start = block.start.coerceIn(0, length)
             val end = (block.start + block.length).coerceIn(start, length)
             // A paragraph rule covers whole paragraphs: from the line's start to past its line break.
@@ -55,12 +56,12 @@ internal object ScriptureTextStyler {
             val style = block.style
 
             when (style.alignment) {
-                ScriptureStyleSheet.Alignment.center ->
+                EbStyleSheet.Alignment.CENTER ->
                     result.set(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), paragraphStart, paragraphEnd)
                 // The far side of the module's writing direction: right in a left-to-right Bible.
-                ScriptureStyleSheet.Alignment.trailing ->
+                EbStyleSheet.Alignment.TRAILING ->
                     result.set(AlignmentSpan.Standard(Layout.Alignment.ALIGN_OPPOSITE), paragraphStart, paragraphEnd)
-                ScriptureStyleSheet.Alignment.leading -> {}
+                EbStyleSheet.Alignment.LEADING -> {}
             }
             val firstIndent = theme.indentPx(style.firstLineIndent)
             val wrapIndent = theme.indentPx(style.wrapIndent)
@@ -82,11 +83,11 @@ internal object ScriptureTextStyler {
         result.set(ParagraphMetricsSpan(theme.lineMetrics(theme.bodyPx), paragraphs.sortedBy { it.start }), 0, length)
 
         // Marker runs set their own size from the body size, so they go last: a later `.small` span must not undo the marker size.
-        val plain = ArrayList<ScriptureText.Span>()
-        val markers = ArrayList<ScriptureText.Span>()
+        val plain = ArrayList<EbScriptureText.Span>()
+        val markers = ArrayList<EbScriptureText.Span>()
         for (span in scripture.spans) {
             when (span.attribute) {
-                is ScriptureText.Attribute.StrongsCase, is ScriptureText.Attribute.MorphCase, is ScriptureText.Attribute.FootnoteCase -> markers.add(span)
+                is Attribute.Strongs, is Attribute.Morph, is Attribute.Footnote -> markers.add(span)
                 else -> plain.add(span)
             }
         }
@@ -94,43 +95,42 @@ internal object ScriptureTextStyler {
             val start = span.start.coerceIn(0, length)
             val end = (span.start + span.length).coerceIn(start, length)
             if (end <= start) continue
-            when (span.attribute) {
-                is ScriptureText.Attribute.BlockCase -> {}    // applied above
+            when (val attribute = span.attribute) {
+                is Attribute.Block -> {}    // applied above
                 // The number keeps the colour of the text it is in (red in the words of Christ), as on iOS.
-                is ScriptureText.Attribute.VerseNumberCase ->
+                is Attribute.VerseNumber ->
                     result.set(RaisedSpan(theme.sizePx(sheet.verseNumber.sizeScale), theme.emPx(sheet.verseNumber.raise), null, false), start, end)
-                is ScriptureText.Attribute.RedLetterCase -> result.set(ForegroundColorSpan(theme.redLetterColor), start, end)
-                is ScriptureText.Attribute.SmallCase -> result.set(AbsoluteSizeSpan(theme.smallPx), start, end)
-                is ScriptureText.Attribute.BoldCase -> result.set(StyleSpan(Typeface.BOLD), start, end)
-                is ScriptureText.Attribute.ItalicCase -> result.set(StyleSpan(Typeface.ITALIC), start, end)
-                is ScriptureText.Attribute.StrongsCase, is ScriptureText.Attribute.MorphCase ->
+                Attribute.RedLetter -> result.set(ForegroundColorSpan(theme.redLetterColor), start, end)
+                Attribute.Small -> result.set(AbsoluteSizeSpan(theme.smallPx), start, end)
+                Attribute.Bold -> result.set(StyleSpan(Typeface.BOLD), start, end)
+                Attribute.Italic -> result.set(StyleSpan(Typeface.ITALIC), start, end)
+                is Attribute.Strongs, is Attribute.Morph ->
                     styleMarker(result, start, end, theme, sheet.lexicalMarker)
-                is ScriptureText.Attribute.FootnoteCase -> styleMarker(result, start, end, theme, sheet.footnoteMarker)
+                is Attribute.Footnote -> styleMarker(result, start, end, theme, sheet.footnoteMarker)
                 // A word's own lexical data: tappable; drawn as a link, a quiet underline, when the theme asks (D269). The underline is
                 // the viewer's own (ReaderTextView draws it), stopping short of each end of the word so words side by side read apart (0.3.1).
-                is ScriptureText.Attribute.WordCase -> {
-                    val data = (span.attribute as ScriptureText.Attribute.WordCase).associated0
-                    if (theme.lexicalLinks && (!data.strongs.isEmpty || !data.morphology.isEmpty)) {
+                is Attribute.Word -> {
+                    val data = attribute.data
+                    if (theme.lexicalLinks && (data.strongs.isNotEmpty() || data.morphology.isNotEmpty())) {
                         result.set(LinkUnderlineSpan(theme.markerColor), start, end)
                     }
                 }
-                is ScriptureText.Attribute.DivineNameCase -> {
+                Attribute.DivineName -> {
                     // The text is already capitals: the first letter keeps the body size and the rest is smaller (L + smaller ORD).
                     val tail = min(start + Character.charCount(Character.codePointAt(text, start)), end)
                     if (tail < end) result.set(AbsoluteSizeSpan(theme.divineNamePx), tail, end)
                 }
                 // Not a URLSpan: the view finds the tap and the host decides what a link does.
-                is ScriptureText.Attribute.LinkCase -> result.set(ForegroundColorSpan(theme.linkColor), start, end)
+                is Attribute.Link -> result.set(ForegroundColorSpan(theme.linkColor), start, end)
                 // Raised and smaller, in the colour of the text it is in (red in the words of Christ) unless the sheet names one.
-                is ScriptureText.Attribute.SuperscriptCase -> {
+                Attribute.Superscript -> {
                     val style = sheet.superscript
-                    val colour = if (style.color == ScriptureStyleSheet.ColorRole.text) null else theme.color(style.color)
+                    val colour = if (style.color == EbStyleSheet.ColorRole.TEXT) null else theme.color(style.color)
                     result.set(RaisedSpan(theme.sizePx(style.sizeScale), theme.emPx(style.raise), colour, style.italic), start, end)
                 }
                 // The gloss is drawn by the view, over its base, in the room this span makes above the base's lines.
-                is ScriptureText.Attribute.RubyCase -> {
-                    val gloss = (span.attribute as ScriptureText.Attribute.RubyCase).gloss
-                    result.set(RubySpan(gloss, theme.sizePx(sheet.rubyScale).toFloat()), start, end)
+                is Attribute.Ruby -> {
+                    result.set(RubySpan(attribute.gloss, theme.sizePx(sheet.rubyScale).toFloat()), start, end)
                 }
             }
         }
@@ -138,7 +138,7 @@ internal object ScriptureTextStyler {
     }
 
     /** Strong's, morphology and footnote markers: a raised, smaller, coloured run, per the sheet. */
-    private fun styleMarker(text: SpannableStringBuilder, start: Int, end: Int, theme: ScriptureTextTheme, style: ScriptureStyleSheet.Superscript) {
+    private fun styleMarker(text: SpannableStringBuilder, start: Int, end: Int, theme: ScriptureTextTheme, style: EbStyleSheet.Superscript) {
         text.set(RaisedSpan(theme.sizePx(style.sizeScale), theme.emPx(style.raise), theme.color(style.color), style.italic), start, end)
     }
 

@@ -1,4 +1,2 @@
-# The transpiled core and Skip's libraries look classes up by name; the demo keeps them whole.
--keep class scripture.** { *; }
--keep class skip.** { *; }
--dontwarn **
+# Nothing of the demo's own: eBiblia's library brings the rules its native calls need (consumer rules), and the viewer looks nothing
+# up by name.

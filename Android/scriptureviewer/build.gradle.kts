@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Logos Hub Ltd
+//
+// The viewer as an Android library: the composable, the view under it, and the contract (`scripture.viewer`), over eBiblia's text
+// model. Published as org.logoshub:scriptureviewer, a Maven folder (`./gradlew :scriptureviewer:publishReleasePublicationToReleaseRepository
+// -PscriptureViewerVersion=…` writes it to build/maven), which a release zips.
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("maven-publish")
 }
+
+val scriptureViewerVersion = (findProperty("scriptureViewerVersion") as String?) ?: "0.0.0-local"
+val ebibliaVersion = providers.gradleProperty("ebibliaVersion").get()
 
 android {
     namespace = "scripture.viewer"
@@ -17,25 +25,39 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // Psalm 119 of the KJV as encoded text: the files the core's parity tests read.
+    // Psalm 119 of the KJV as eBiblia's text JSON, from the iOS tests' fixtures (Tests/ScriptureViewerTests/Fixtures).
     sourceSets {
+        // The licence travels inside the library.
+        named("main") { resources.directories.add(layout.buildDirectory.dir("generated/licences").get().asFile.path) }
         named("androidTest") {
-            assets.directories.add("../../Transpile/Tests/ScriptureTextTests/Resources")
+            assets.directories.add("../../Tests/ScriptureViewerTests/Fixtures")
             kotlin.directories.add("../shared/kotlin")
         }
     }
+    publishing { singleVariant("release") { withSourcesJar() } }
 }
+
+val copyLicences by tasks.registering(Copy::class) {
+    from(rootProject.file("../LICENSE"), rootProject.file("../NOTICE"))
+    into(layout.buildDirectory.dir("generated/licences/META-INF/scripture.viewer"))
+}
+tasks.matching { it.name.startsWith("process") && it.name.endsWith("JavaRes") }.configureEach { dependsOn(copyLicences) }
+tasks.matching { it.name.endsWith("SourcesJar") || it.name.startsWith("extract") }.configureEach { mustRunAfter(copyLicences) }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
     compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 }
 }
 
 dependencies {
-    // The model, the contract and the bar rule (scripture.text), transpiled from ../Sources/ScriptureText.
-    api("org.logoshub.scripture:ScriptureText")
+    // The text model, its rules and the style sheet; in the API, as the viewer takes and reports its types.
+    api("org.logoshub:ebiblia:$ebibliaVersion")
     implementation(platform("androidx.compose:compose-bom:2026.05.01"))
+    api("androidx.compose.runtime:runtime")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.core:core:1.18.0")
+
+    // The contract's rules that need no view (the controller, the bar rule), on this computer's JVM.
+    testImplementation("junit:junit:4.13.2")
 
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.compose.foundation:foundation")
@@ -45,4 +67,25 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            register<MavenPublication>("release") {
+                from(components["release"])
+                groupId = "org.logoshub"
+                artifactId = "scriptureviewer"
+                version = scriptureViewerVersion
+                pom {
+                    name.set("ScriptureViewer for Android")
+                    description.set("A scrollable, selectable scripture text view for Compose, over eBiblia's text model.")
+                    licenses {
+                        license { name.set("Apache-2.0"); url.set("https://www.apache.org/licenses/LICENSE-2.0") }
+                    }
+                }
+            }
+        }
+        repositories { maven { name = "release"; url = uri(rootProject.layout.buildDirectory.dir("maven")) } }
+    }
 }

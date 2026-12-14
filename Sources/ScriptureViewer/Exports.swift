@@ -5,9 +5,6 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
-#if canImport(UIKit)
-
-// One import for the component: what the viewer shows and takes (a ScriptureText) comes with it.
-@_exported import ScriptureText
-
-#endif
+// One import for the component: the model it shows and the types it reports (eBiblia's `EbScriptureText`, `EbTapTarget`,
+// `EbStyleSheet`) come with it.
+@_exported import eBiblia

@@ -3,7 +3,4 @@
 .swiftpm/
 xcuserdata/
 *.xcuserstate
-Transpile/.build/
-**/Skip/build/
-TestModules/**/modules-conf.cache
 TestModules/**/modules-conf.cache

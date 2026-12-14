@@ -8,7 +8,6 @@
 #if canImport(UIKit)
 import UIKit
 import XCTest
-import ScriptureText
 @testable import ScriptureViewer
 
 /// The selection menu's Add Bookmark (plan D108): the verses a selection touches, as one bookmark.
@@ -32,7 +31,7 @@ final class ScriptureTextViewBookmarkMenuTests: XCTestCase {
 	private func makeView() -> ScriptureTextView {
 		let one = "1In the beginning. ", two = "2And the earth was empty. ", three = "3Then light came."
 		let text = one + two + three
-		let model = ScriptureText(
+		let model = EbScriptureText(
 			text: text,
 			spans: [.init(start: 0, length: 1, attribute: .verseNumber(1)),
 			        .init(start: one.utf16.count, length: 1, attribute: .verseNumber(2)),

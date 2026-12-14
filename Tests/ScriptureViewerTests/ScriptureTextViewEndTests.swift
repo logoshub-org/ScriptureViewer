@@ -8,7 +8,6 @@
 #if canImport(UIKit)
 import UIKit
 import XCTest
-import ScriptureText
 @testable import ScriptureViewer
 
 /// The reader reaching the end of a text: a devotional day or a reading plan chapter is read from it.
@@ -28,7 +27,7 @@ final class ScriptureTextViewEndTests: XCTestCase {
 
 	private func makeView(words: Int) -> ScriptureTextView {
 		let text = Array(repeating: "In the beginning God created the heaven and the earth.", count: words).joined(separator: " ")
-		let model = ScriptureText(text: text)
+		let model = EbScriptureText(text: text)
 		let view = ScriptureTextView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
 		view.scriptureDelegate = recorder
 		view.display(model, theme: ScriptureTextTheme())
@@ -67,7 +66,7 @@ final class ScriptureTextViewEndTests: XCTestCase {
 	func testNewTextCanBeReportedAgain() async throws {
 		let view = makeView(words: 1)
 		try await Task.sleep(nanoseconds: 200_000_000)
-		view.display(ScriptureText(text: "Another short text."), theme: ScriptureTextTheme())
+		view.display(EbScriptureText(text: "Another short text."), theme: ScriptureTextTheme())
 		view.layoutIfNeeded()
 		try await Task.sleep(nanoseconds: 200_000_000)
 		XCTAssertEqual(recorder.ends, 2)

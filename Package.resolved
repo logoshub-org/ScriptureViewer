@@ -1,49 +1,13 @@
 {
-  "originHash" : "eec8d19259a724ce4c7c5a8982d98948ab250971d37715ad9e4e65f043b8cace",
+  "originHash" : "efc7276c1e0bddd082e6087dbc107b82c88f15c8f3d6bad7ac6ccac7a90bcd74",
   "pins" : [
     {
-      "identity" : "skip",
+      "identity" : "ebiblia",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/skiptools/skip.git",
+      "location" : "https://github.com/logoshub-org/eBiblia.git",
       "state" : {
-        "revision" : "d6c408c5deb1aa6522063b7e3916d97a5a288a15",
-        "version" : "1.9.25"
-      }
-    },
-    {
-      "identity" : "skip-foundation",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/skiptools/skip-foundation.git",
-      "state" : {
-        "revision" : "d3c78a48fcc9e87a8b2a14c00c1c4d8c22c2ca25",
-        "version" : "1.5.0"
-      }
-    },
-    {
-      "identity" : "skip-lib",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/skiptools/skip-lib.git",
-      "state" : {
-        "revision" : "37b9ad754b5ef49ef9ae939596155ad1f6bbb1e6",
-        "version" : "1.4.5"
-      }
-    },
-    {
-      "identity" : "skip-model",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/skiptools/skip-model.git",
-      "state" : {
-        "revision" : "9974bff3ab574cab0427d8a482e68c2427f3dd9b",
-        "version" : "1.9.0"
-      }
-    },
-    {
-      "identity" : "skip-unit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/skiptools/skip-unit.git",
-      "state" : {
-        "revision" : "a74ed2385afbe9b32c63e067aced6f83677ede91",
-        "version" : "1.8.2"
+        "revision" : "6b50ee97966a21a8527bf860fdab53025ac956ec",
+        "version" : "0.8.0"
       }
     }
   ],

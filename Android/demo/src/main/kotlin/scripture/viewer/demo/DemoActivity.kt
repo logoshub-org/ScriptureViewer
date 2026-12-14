@@ -39,13 +39,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import scripture.text.ScriptureHighlights
-import scripture.text.ScriptureMenuItem
-import scripture.text.ScriptureViewerChromeRequest
-import scripture.text.ScriptureViewerConfiguration
-import scripture.text.ScriptureViewerController
-import scripture.text.ScriptureViewerEvents
-import scripture.text.ScriptureViewerTheme
+import scripture.viewer.ScriptureHighlights
+import scripture.viewer.ScriptureMenuItem
+import scripture.viewer.ScriptureViewerChromeRequest
+import scripture.viewer.ScriptureViewerConfiguration
+import scripture.viewer.ScriptureViewerController
+import scripture.viewer.ScriptureViewerEvents
+import scripture.viewer.ScriptureViewerTheme
 import scripture.viewer.compose.ScriptureViewer
 import scripture.viewer.sample.SampleChapter
 
@@ -53,8 +53,8 @@ import scripture.viewer.sample.SampleChapter
 class DemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // To look at another chapter: adb push x.ebtx /sdcard/Android/data/<package>/files/ and start the activity with
-        // --es file x.ebtx (the visual check of a change to the text model). Psalm 119 otherwise.
+        // To look at another chapter: adb push x.json (eBiblia's text JSON) /sdcard/Android/data/<package>/files/ and start the
+        // activity with --es file x.json (the visual check of a change to the text). Psalm 119 otherwise.
         val file = intent.getStringExtra("file")?.let { java.io.File(getExternalFilesDir(null), it) }
         setContent { DemoScreen(file) }
     }
@@ -75,20 +75,20 @@ fun DemoScreen(file: java.io.File? = null) {
     val controller = remember { ScriptureViewerController() }
 
     val text = remember(markers) {
-        file?.let { SampleChapter.decode(it.readBytes()) } ?: SampleChapter.psalm119(assets, markers = markers)
+        file?.let { SampleChapter.fromJson(it.readText()) } ?: SampleChapter.psalm119(assets, markers = markers)
     }
     val theme = remember(night) { ScriptureViewerTheme(nightMode = night) }
     val highlights = remember(text, search, bookmarks) {
         ScriptureHighlights(
-            bookmarks = skip.lib.Array(if (bookmarks) listOf(ScriptureHighlights.Verse(verse = 105, hexColour = "#3478F6"),
-                                                              ScriptureHighlights.Verse(verse = 11, hexColour = "#34C759")) else emptyList()),
+            bookmarks = if (bookmarks) listOf(ScriptureHighlights.Verse(verse = 105, hexColour = "#3478F6"),
+                                              ScriptureHighlights.Verse(verse = 11, hexColour = "#34C759")) else emptyList(),
             // A host's library finds these; here every "word" in the text.
-            searchMarks = skip.lib.Array(if (search) Regex("word").findAll(text.text)
-                .map { ScriptureHighlights.Mark(start = it.range.first, length = it.value.length) }.toList() else emptyList()))
+            searchMarks = if (search) Regex("word").findAll(text.text)
+                .map { ScriptureHighlights.Mark(start = it.range.first, length = it.value.length) }.toList() else emptyList())
     }
     val configuration = remember {
         ScriptureViewerConfiguration(topInset = topBarHeight.value.toDouble(), bottomInset = bottomBarHeight.value.toDouble(),
-                                     menuItems = skip.lib.Array(listOf(ScriptureMenuItem(id = "bookmark", title = "Add Bookmark"))))
+                                     menuItems = listOf(ScriptureMenuItem(id = "bookmark", title = "Add Bookmark")))
     }
     val events = remember {
         ScriptureViewerEvents().also { events ->

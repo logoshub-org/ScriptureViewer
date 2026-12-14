@@ -51,20 +51,20 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import scripture.text.ScriptureHighlights
-import scripture.text.ScriptureMenuItem
-import scripture.text.ScriptureSelection
-import scripture.text.ScriptureText
-import scripture.text.ScriptureViewerChromeRequest
-import scripture.text.ScriptureViewerConfiguration
-import scripture.text.ScriptureViewerController
-import scripture.text.ScriptureViewerEvents
-import scripture.text.ScriptureViewerGesture
-import scripture.text.ScriptureViewerPage
-import scripture.text.ScriptureViewerPull
-import scripture.text.ScriptureViewerTheme
-import scripture.text.TapKind
-import scripture.text.TapTarget
+import org.logoshub.ebiblia.EbScriptureText
+import org.logoshub.ebiblia.EbTapKind
+import org.logoshub.ebiblia.EbTapTarget
+import scripture.viewer.ScriptureHighlights
+import scripture.viewer.ScriptureMenuItem
+import scripture.viewer.ScriptureSelection
+import scripture.viewer.ScriptureViewerChromeRequest
+import scripture.viewer.ScriptureViewerConfiguration
+import scripture.viewer.ScriptureViewerController
+import scripture.viewer.ScriptureViewerEvents
+import scripture.viewer.ScriptureViewerGesture
+import scripture.viewer.ScriptureViewerPage
+import scripture.viewer.ScriptureViewerPull
+import scripture.viewer.ScriptureViewerTheme
 import scripture.viewer.sample.SampleChapter
 import kotlin.math.abs
 import kotlin.math.min
@@ -82,14 +82,14 @@ class ScriptureViewerTests {
 
     /** What a host screen holds: the contract's values as state, the controller, and a record of every event. */
     private class Host {
-        var text by mutableStateOf(ScriptureText())
+        var text by mutableStateOf(EbScriptureText())
         var theme by mutableStateOf(ScriptureViewerTheme())
         var highlights by mutableStateOf(ScriptureHighlights())
         var configuration by mutableStateOf(ScriptureViewerConfiguration())
         val controller = ScriptureViewerController()
         val events = ScriptureViewerEvents()
 
-        val taps = ArrayList<TapTarget>()
+        val taps = ArrayList<EbTapTarget>()
         val gestures = ArrayList<ScriptureViewerGesture>()
         val pulls = ArrayList<ScriptureViewerPull>()
         val chrome = ArrayList<ScriptureViewerChromeRequest>()
@@ -117,8 +117,8 @@ class ScriptureViewerTests {
     }
 
     private val assets get() = InstrumentationRegistry.getInstrumentation().context.assets
-    private val psalm: ScriptureText by lazy { SampleChapter.psalm119(assets) }
-    private val psalmWithMarkers: ScriptureText by lazy { SampleChapter.psalm119(assets, markers = true) }
+    private val psalm: EbScriptureText by lazy { SampleChapter.psalm119(assets) }
+    private val psalmWithMarkers: EbScriptureText by lazy { SampleChapter.psalm119(assets, markers = true) }
 
     private fun show(host: Host) {
         compose.setContent {
@@ -240,10 +240,10 @@ class ScriptureViewerTests {
         Thread.sleep(200)
     }
 
-    private fun verseNumberStart(text: ScriptureText, verse: Int): Int {
+    private fun verseNumberStart(text: EbScriptureText, verse: Int): Int {
         for (span in text.spans) {
             val attribute = span.attribute
-            if (attribute is ScriptureText.Attribute.VerseNumberCase && attribute.associated0 == verse) return span.start
+            if (attribute is EbScriptureText.Attribute.VerseNumber && attribute.verse == verse) return span.start
         }
         throw AssertionError("no verse number $verse")
     }
@@ -275,7 +275,7 @@ class ScriptureViewerTests {
         val view = viewer()
         host.controller.scroll(toVerse = 100)
         onMain { assertTrue(view.scroll.scrollY > 0) }
-        host.text = ScriptureText(text = "Another entry.")
+        host.text = EbScriptureText(text = "Another entry.")
         onMain {
             assertEquals("Another entry.", view.displayedText)
             assertEquals(0, view.scroll.scrollY)
@@ -457,8 +457,8 @@ class ScriptureViewerTests {
     // MARK: Highlights
 
     /** Every place [words] (a pattern) stands in the psalm, as a host's library would give them. */
-    private fun marks(words: String): skip.lib.Array<ScriptureHighlights.Mark> =
-        skip.lib.Array(Regex(words).findAll(psalm.text).map { ScriptureHighlights.Mark(start = it.range.first, length = it.value.length) }.toList())
+    private fun marks(words: String): List<ScriptureHighlights.Mark> =
+        Regex(words).findAll(psalm.text).map { ScriptureHighlights.Mark(start = it.range.first, length = it.value.length) }.toList()
 
     @Test
     fun highlightsArePaintedWithoutANewLayout() {
@@ -467,7 +467,7 @@ class ScriptureViewerTests {
         host.controller.scroll(toVerse = 105)
         val before = onMain { Triple(view.textView.layout, view.scroll.scrollY, view.textView.height) }
 
-        host.highlights = ScriptureHighlights(bookmarks = skip.lib.Array(listOf(ScriptureHighlights.Verse(verse = 105, hexColour = "#3478F6"))),
+        host.highlights = ScriptureHighlights(bookmarks = listOf(ScriptureHighlights.Verse(verse = 105, hexColour = "#3478F6")),
                                               searchMarks = marks("lamp"))
         onMain {
             assertSame("the layout the text had", before.first, view.textView.layout)
@@ -483,8 +483,8 @@ class ScriptureViewerTests {
         }
 
         // Another search's marks replace the last one's; a range outside the text is not painted.
-        host.highlights = ScriptureHighlights(searchMarks = skip.lib.Array(kotlinList(marks("Blessed")) +
-                ScriptureHighlights.Mark(start = psalm.text.length, length = 7)))
+        host.highlights = ScriptureHighlights(searchMarks = marks("Blessed") +
+                ScriptureHighlights.Mark(start = psalm.text.length, length = 7))
         onMain {
             assertSame(before.first, view.textView.layout)
             val painted = view.paintedHighlights.map { (start, length) -> psalm.text.substring(start, start + length) }
@@ -507,17 +507,17 @@ class ScriptureViewerTests {
         showPsalm()
         val view = viewer()
         onMain {
-            fun target(offset: Int): TapTarget? {
+            fun target(offset: Int): EbTapTarget? {
                 val rect = view.rectOfCharacter(offset)!!
                 return view.tapTarget(rect.centerX() + view.textView.totalPaddingLeft, rect.centerY() + view.textView.totalPaddingTop)
             }
             val number = target(verseNumberStart(psalm, 3))!!
-            assertEquals(TapKind.verse, number.kind)
+            assertEquals(EbTapKind.VERSE, number.kind)
             assertEquals("3", number.key)
 
             // A word with a Strong's number of its own.
             val word = target(psalm.text.indexOf("Blessed") + 3)!!
-            assertEquals(TapKind.word, word.kind)
+            assertEquals(EbTapKind.WORD, word.kind)
             assertEquals(1, word.context.verse)
             // a leading zero is not part of the number (0.3.0's typed Strong's numbers): <H0835> is H835
             assertTrue(word.key, word.key.contains("H835"))
@@ -536,7 +536,7 @@ class ScriptureViewerTests {
         val onNumber = pointOfCharacter(view, verseNumberStart(psalm, 105))
         compose.onNodeWithTag("viewer").performTouchInput { click(onNumber) }
         compose.waitUntil(10_000) { host.taps.isNotEmpty() }
-        assertEquals(TapKind.verse, host.taps.last().kind)
+        assertEquals(EbTapKind.VERSE, host.taps.last().kind)
         assertEquals("105", host.taps.last().key)
         // A verse number is not plain text: no plain tap follows it.
         Thread.sleep(600)
@@ -555,7 +555,7 @@ class ScriptureViewerTests {
 
     @Test
     fun theSelectionIsReportedAndCopiedAsTheReaderCopies() {
-        val host = showPsalm { configuration = ScriptureViewerConfiguration(menuItems = skip.lib.Array(listOf(ScriptureMenuItem(id = "bookmark", title = "Add Bookmark")))) }
+        val host = showPsalm { configuration = ScriptureViewerConfiguration(menuItems = listOf(ScriptureMenuItem(id = "bookmark", title = "Add Bookmark"))) }
         val view = viewer()
         val from = psalm.verseRange(containing = 9)!!
         val to = psalm.verseRange(containing = 11)!!
@@ -569,7 +569,7 @@ class ScriptureViewerTests {
             assertEquals(selection, host.selections.last())
 
             val copied = view.copiedSelection()!!
-            assertEquals("Psalms 119:9–11 (KJV)\n" + psalm.copiedText(utf16Start = from.start, length = length).text, copied)
+            assertEquals("Psalms 119:9–11 (KJV)\n" + psalm.copiedText(start = from.start, length = length).text, copied)
             assertTrue("the numbers set apart: $copied", copied.contains("\n9 Wherewithal") && copied.contains(" 10 With my whole heart"))
 
             // The system's Copy puts that text on the clipboard, not the characters on screen. (What it puts there, seen through the
@@ -600,7 +600,7 @@ class ScriptureViewerTests {
     fun aLongPressSelectsAndTheMenuHasTheHostsItemAndShare() {
         val shared = ArrayList<String>()
         val host = showPsalm {
-            configuration = ScriptureViewerConfiguration(menuItems = skip.lib.Array(listOf(ScriptureMenuItem(id = "bookmark", title = "Add Bookmark"))))
+            configuration = ScriptureViewerConfiguration(menuItems = listOf(ScriptureMenuItem(id = "bookmark", title = "Add Bookmark")))
             events.onShare = { shared.add(it) }
         }
         val view = viewer()
@@ -711,13 +711,13 @@ class ScriptureViewerTests {
         compose.waitUntil(10_000) { host.gestures.contains(ScriptureViewerGesture.plainTap) }
         Thread.sleep(400)
         assertEquals(requests, host.chrome.size)
-        assertEquals(TapKind.word, host.taps.last().kind)
+        assertEquals(EbTapKind.WORD, host.taps.last().kind)
     }
 
     @Test
     fun aPushOnATextTooShortToScrollShowsOrHidesTheBarOncePerDrag() {
         val host = Host()
-        host.text = ScriptureText(text = "A short text.")
+        host.text = EbScriptureText(text = "A short text.")
         host.listenForChrome()
         show(host)
         val node = compose.onNodeWithTag("viewer")
@@ -736,7 +736,7 @@ class ScriptureViewerTests {
     @Test
     fun withThePushOffAPushOnAShortTextLeavesTheBar() {
         val host = Host()
-        host.text = ScriptureText(text = "A short text.")
+        host.text = EbScriptureText(text = "A short text.")
         host.configuration = ScriptureViewerConfiguration(barFollowsPushPastEnd = false)
         host.listenForChrome()
         show(host)
@@ -750,7 +750,7 @@ class ScriptureViewerTests {
     @Test
     fun aPullAtTheTopTogglesTheBarWhenTheHostAsks() {
         val host = Host()
-        host.text = ScriptureText(text = "A short text.")
+        host.text = EbScriptureText(text = "A short text.")
         host.configuration = ScriptureViewerConfiguration(barTogglesOnPullAtTop = true)
         host.listenForChrome()
         show(host)
@@ -813,7 +813,7 @@ class ScriptureViewerTests {
         Thread.sleep(800)
         assertEquals(emptyList<ScriptureViewerChromeRequest>(), host.chrome)
         // a short text in its place: the bar is there
-        onMain { host.text = ScriptureText(text = "Another entry.") }
+        onMain { host.text = EbScriptureText(text = "Another entry.") }
         compose.waitUntil(10_000) { host.chrome.isNotEmpty() }
         assertEquals(ScriptureViewerChromeRequest.show, host.chrome.last())
         // a long one: it goes
@@ -904,7 +904,7 @@ class ScriptureViewerTests {
     @Test
     fun aViewerThatDoesNotScrollTakesTheHeightOfItsText() {
         val host = Host()
-        host.text = ScriptureText(text = "A note of two lines.\nThe second line.")
+        host.text = EbScriptureText(text = "A note of two lines.\nThe second line.")
         host.configuration = ScriptureViewerConfiguration(topInset = 10.0, bottomInset = 6.0, scrolls = false)
         compose.setContent {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -981,7 +981,7 @@ class ScriptureViewerTests {
         onMain {
             val start = System.nanoTime()
             view.setBookmarkHighlights(verses = (1..176).toList(), hexColours = List(176) { "#3478F6" })
-            view.setSearchMarks(kotlinList(marks("thy|word")))
+            view.setSearchMarks(marks("thy|word"))
             val elapsed = (System.nanoTime() - start) / 1_000_000.0
             Log.i("ScriptureViewerMeasure", "176 bookmark verses and ${view.paintedHighlights.size - 176} search hits painted in $elapsed ms, layout requested: ${view.textView.isLayoutRequested}")
             assertFalse(view.textView.isLayoutRequested)

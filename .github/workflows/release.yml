@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Logos Hub Ltd
+#
+# Publishes a ScriptureViewer release: the git tag, which is the Swift package's version, and on its GitHub release the Android
+# library, org.logoshub:scriptureviewer, as a Maven folder zipped (ScriptureViewer-android-<version>-maven.zip), the AAR on its own,
+# and the zip's SHA-256 (the apps' fetch scripts check it).
+#
+# The release commit (README.md and Instructions.md naming the version: RELEASE.md) must be on the default branch first. Then run
+# this from the Actions tab (Run workflow) with the version, or `gh workflow run release.yml -f version=0.7.0`.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version, as 0.7.0"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "the version, '$VERSION', must look like 0.7.0" >&2; exit 1; }
+          if gh release view "$VERSION" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null 2>&1; then
+            echo "$VERSION already exists; releases are not replaced" >&2; exit 1
+          fi
+          for file in README.md Instructions.md; do
+            grep -q "exact: \"$VERSION\"" "$file" || { echo "$file does not name $VERSION in its install line (RELEASE.md)" >&2; exit 1; }
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Android SDK platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+      - name: eBiblia's Android library
+        run: Android/tools/fetch-ebiblia.sh
+      - name: Test and build the library's Maven folder
+        working-directory: Android
+        run: |
+          ./gradlew --no-daemon :scriptureviewer:testDebugUnitTest \
+            :scriptureviewer:publishReleasePublicationToReleaseRepository -PscriptureViewerVersion="$VERSION"
+          cd build/maven
+          zip -qr "../ScriptureViewer-android-$VERSION-maven.zip" org
+          cd ..
+          sha256sum "ScriptureViewer-android-$VERSION-maven.zip" | tee "ScriptureViewer-android-$VERSION-maven.zip.sha256"
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OUT=Android/build
+          git tag "$VERSION"
+          git push origin "refs/tags/$VERSION"
+          gh release create "$VERSION" --title "ScriptureViewer $VERSION" \
+            --notes "The Swift package is this tag. Android: org.logoshub:scriptureviewer:$VERSION, in the Maven folder zipped here (its SHA-256 beside it), over eBiblia $(grep '^ebibliaVersion=' Android/gradle.properties | cut -d= -f2)." \
+            "$OUT/ScriptureViewer-android-$VERSION-maven.zip" "$OUT/ScriptureViewer-android-$VERSION-maven.zip.sha256" \
+            "$OUT/maven/org/logoshub/scriptureviewer/$VERSION/scriptureviewer-$VERSION.aar"

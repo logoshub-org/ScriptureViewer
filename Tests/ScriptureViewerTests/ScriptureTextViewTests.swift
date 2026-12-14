@@ -8,7 +8,6 @@
 #if canImport(UIKit)
 import UIKit
 import XCTest
-import ScriptureText
 @testable import ScriptureViewer
 
 /// Phase 4 layout tests (plan §8): verse-exact scrolling and current-verse
@@ -27,10 +26,10 @@ final class ScriptureTextViewTests: XCTestCase {
 	}
 
 	/// A synthetic 30-verse chapter, long enough to scroll in a 480pt frame.
-	private func makeLongChapter(verses: Int = 30) -> ScriptureText {
+	private func makeLongChapter(verses: Int = 30) -> EbScriptureText {
 		var text = ""
-		var spans: [ScriptureText.Span] = []
-		var ranges: [ScriptureText.VerseRange] = []
+		var spans: [EbScriptureText.Span] = []
+		var ranges: [EbScriptureText.VerseRange] = []
 		for verse in 1...verses {
 			if !text.isEmpty { text += "\n" }
 			let start = text.utf16.count
@@ -39,7 +38,7 @@ final class ScriptureTextViewTests: XCTestCase {
 			spans.append(.init(start: start, length: marker.utf16.count, attribute: .verseNumber(verse)))
 			ranges.append(.init(verse: verse, start: start, length: text.utf16.count - start))
 		}
-		return ScriptureText(text: text, spans: spans, verses: ranges)
+		return EbScriptureText(text: text, spans: spans, verses: ranges)
 	}
 
 	private func makeView() -> ScriptureTextView {
@@ -227,8 +226,8 @@ final class ScriptureTextViewTests: XCTestCase {
 	/// even a little to its right, and the word is still the word.
 	func testAVerseNumberBeatsTheTaggedWordBesideIt() throws {
 		let text = "1In the beginning God created the heaven and the earth."
-		let model = ScriptureText(text: text, spans: [.init(start: 0, length: 1, attribute: .verseNumber(1)),
-		                                              .init(start: 1, length: 16, attribute: .word(LexicalData.parse(lemma: "strong:H07225", morph: nil)))],
+		let model = EbScriptureText(text: text, spans: [.init(start: 0, length: 1, attribute: .verseNumber(1)),
+		                                              .init(start: 1, length: 16, attribute: .word(EbLexicalData(strongs: [EbStrongsNumber(language: .hebrew, number: 7225)])))],
 		                          verses: [.init(verse: 1, start: 0, length: text.utf16.count)])
 		let view = ScriptureTextView(frame: CGRect(x: 0, y: 0, width: 393, height: 480))
 		view.display(model, theme: ScriptureTextTheme())
@@ -260,10 +259,10 @@ final class ScriptureTextViewTests: XCTestCase {
 
 	// MARK: Highlights
 
-	private func highlightSample() -> ScriptureText {
+	private func highlightSample() -> EbScriptureText {
 		let text = "1In the beginning God\n2And the Earth"
 		let second = text.utf16.count - "2And the Earth".utf16.count
-		return ScriptureText(text: text,
+		return EbScriptureText(text: text,
 		                     spans: [.init(start: 0, length: 1, attribute: .verseNumber(1)), .init(start: second, length: 1, attribute: .verseNumber(2))],
 		                     verses: [.init(verse: 1, start: 0, length: second - 1), .init(verse: 2, start: second, length: 14)])
 	}

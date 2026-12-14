@@ -8,7 +8,6 @@
 #if canImport(UIKit)
 import UIKit
 import XCTest
-import ScriptureText
 @testable import ScriptureViewer
 
 /// The reader gestures of plan D76: what each reports, and when it stays quiet.
@@ -31,9 +30,9 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 	private let recorder = Recorder()
 
 	/// "1In the beginning…" with a verse-number span on the "1".
-	private func sample() -> ScriptureText {
+	private func sample() -> EbScriptureText {
 		let text = "1In the beginning God created the heaven and the earth."
-		return ScriptureText(text: text, spans: [.init(start: 0, length: 1, attribute: .verseNumber(1))],
+		return EbScriptureText(text: text, spans: [.init(start: 0, length: 1, attribute: .verseNumber(1))],
 		                     verses: [.init(verse: 1, start: 0, length: text.utf16.count)])
 	}
 
@@ -167,7 +166,7 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 	/// reader has started to scroll it.
 	func testANewTextHidesTheBarWhenItIsLongerThanTheScreenAndShowsItWhenItFits() {
 		var long = ""
-		var ranges: [ScriptureText.VerseRange] = []
+		var ranges: [EbScriptureText.VerseRange] = []
 		for verse in 1...60 {
 			let start = long.utf16.count
 			long += "\(verse)In the beginning God created the heaven and the earth, and the earth was without form and void.\n"
@@ -178,7 +177,7 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 		view.onChromeRequest = { requests.append($0) }
 		view.hidesTabBarOnScroll = true
 
-		view.display(ScriptureText(text: long, spans: [], verses: ranges), theme: ScriptureTextTheme())
+		view.display(EbScriptureText(text: long, spans: [], verses: ranges), theme: ScriptureTextTheme())
 		view.layoutIfNeeded()
 		view.settleBarForNewText(last: false)
 		XCTAssertEqual(requests.last, true, "a long chapter starts with the bar away")
@@ -194,7 +193,7 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 		view.settleBarForNewText(last: true)
 		XCTAssertEqual(requests.count, count, "after the last look the text is left to the scroll rule")
 
-		view.display(ScriptureText(text: long, spans: [], verses: ranges), theme: ScriptureTextTheme())
+		view.display(EbScriptureText(text: long, spans: [], verses: ranges), theme: ScriptureTextTheme())
 		view.layoutIfNeeded()
 		view.scrollViewWillBeginDragging(view.scrollView)
 		view.settleBarForNewText(last: false)
@@ -204,7 +203,7 @@ final class ScriptureTextViewGestureTests: XCTestCase {
 		var firstRequests: [Bool] = []
 		first.onChromeRequest = { firstRequests.append($0) }
 		first.hidesTabBarOnScroll = true
-		first.display(ScriptureText(text: long, spans: [], verses: ranges), theme: ScriptureTextTheme())
+		first.display(EbScriptureText(text: long, spans: [], verses: ranges), theme: ScriptureTextTheme())
 		first.layoutIfNeeded()
 		first.settleBarForNewText(last: true)
 		XCTAssertEqual(firstRequests, [], "the first text a view shows (the app opening) leaves the bar")

@@ -8,24 +8,23 @@
 #if canImport(UIKit)
 import UIKit
 import XCTest
-import ScriptureText
 @testable import ScriptureViewer
 
-/// Pictures to look at, not a check: each encoded text (`.ebtx`) in the folder `SCRIPTURE_VISUAL_DIR` names is shown in
-/// the reader's view, a phone's width and the default theme, and the whole chapter is saved beside it as a PNG. Skipped
+/// Pictures to look at, not a check: each text as JSON (`.json`, `EbScriptureText(json:)`) in the folder `SCRIPTURE_VISUAL_DIR` names
+/// is shown in the reader's view, a phone's width and the default theme, and the whole chapter is saved beside it as a PNG. Skipped
 /// unless the folder is given (`TEST_RUNNER_SCRIPTURE_VISUAL_DIR=<folder> xcodebuild test …`).
 @MainActor
 final class VisualSheetTests: XCTestCase {
 
-	func testDrawEachEncodedTextInTheFolder() throws {
+	func testDrawEachTextInTheFolder() throws {
 		guard let folder = ProcessInfo.processInfo.environment["SCRIPTURE_VISUAL_DIR"], !folder.isEmpty else {
 			throw XCTSkip("SCRIPTURE_VISUAL_DIR not set")
 		}
-		let files = try FileManager.default.contentsOfDirectory(atPath: folder).filter { $0.hasSuffix(".ebtx") }.sorted()
-		XCTAssertFalse(files.isEmpty, "no .ebtx files in \(folder)")
+		let files = try FileManager.default.contentsOfDirectory(atPath: folder).filter { $0.hasSuffix(".json") }.sorted()
+		XCTAssertFalse(files.isEmpty, "no .json texts in \(folder)")
 		for file in files {
 			let data = try Data(contentsOf: URL(fileURLWithPath: folder).appendingPathComponent(file))
-			let text = try ScriptureText(encoded: data)
+			let text = try EbScriptureText(json: data)
 			let image = draw(text, width: 390)
 			let png = try XCTUnwrap(image.pngData())
 			let out = URL(fileURLWithPath: folder).appendingPathComponent((file as NSString).deletingPathExtension + ".png")
@@ -34,7 +33,7 @@ final class VisualSheetTests: XCTestCase {
 	}
 
 	/// The whole text, laid out at `width`, as an image.
-	private func draw(_ text: ScriptureText, width: CGFloat) -> UIImage {
+	private func draw(_ text: EbScriptureText, width: CGFloat) -> UIImage {
 		let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
 		let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
 		window.frame = CGRect(x: 0, y: 0, width: width, height: 844)

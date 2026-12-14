@@ -10,17 +10,16 @@ package scripture.viewer.compose
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import scripture.text.HighlightStyle
-import scripture.text.ScriptureStyleSheet
-import scripture.text.ScriptureViewerTheme
-import skip.lib.sref
+import org.logoshub.ebiblia.EbHighlightStyle
+import org.logoshub.ebiblia.EbStyleSheet
+import scripture.viewer.ScriptureViewerTheme
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * The Android realisation of a [ScriptureViewerTheme]: the colours, the typeface and the sizes in pixels that the styler and the
- * view use. The counterpart of the iOS `ScriptureTextTheme`; the rules themselves (scales, indents, spacing) stay in the portable
- * style sheet.
+ * view use. The counterpart of the iOS `ScriptureTextTheme`; the rules themselves (scales, indents, spacing) stay in eBiblia's
+ * style sheet (`EbStyleSheet`).
  *
  * Sizes follow the iOS theme: the contract's font size is in CSS points, one CSS point is 4/3 of a density-independent unit, and
  * every derived size is rounded to a whole unit before it becomes pixels. The unit is the scaled pixel (sp), so the text also follows
@@ -35,9 +34,8 @@ internal class ScriptureTextTheme(theme: ScriptureViewerTheme, density: Float, f
     val lexicalLinks: Boolean = theme.lexicalLinks
 
     /** The custom sheet as given, or the classic sheet with the legacy line height (wider on a tablet). */
-    val styleSheet: ScriptureStyleSheet = theme.styleSheet ?: ScriptureStyleSheet.classic.sref().also {
-        it.lineHeight = if (theme.isWide) wideLineHeight else phoneLineHeight
-    }
+    val styleSheet: EbStyleSheet = theme.styleSheet
+        ?: EbStyleSheet.classic.copy(lineHeight = if (theme.isWide) wideLineHeight else phoneLineHeight)
 
     /** The body size in scaled pixels (sp). */
     val fontSize: Double = theme.fontSize * cssPointToSp
@@ -54,11 +52,11 @@ internal class ScriptureTextTheme(theme: ScriptureViewerTheme, density: Float, f
     val markerColor: Int = if (nightMode) Color.rgb(0x80, 0x80, 0x80) else Color.parseColor(page.markerHex)
     val linkColor: Int = if (nightMode) Color.rgb(0xFF, 0x00, 0xFF) else Color.parseColor(page.linkHex)
 
-    fun color(role: ScriptureStyleSheet.ColorRole): Int = when (role) {
-        ScriptureStyleSheet.ColorRole.text -> textColor
-        ScriptureStyleSheet.ColorRole.marker -> markerColor
-        ScriptureStyleSheet.ColorRole.redLetter -> redLetterColor
-        ScriptureStyleSheet.ColorRole.link -> linkColor
+    fun color(role: EbStyleSheet.ColorRole): Int = when (role) {
+        EbStyleSheet.ColorRole.TEXT -> textColor
+        EbStyleSheet.ColorRole.MARKER -> markerColor
+        EbStyleSheet.ColorRole.RED_LETTER -> redLetterColor
+        EbStyleSheet.ColorRole.LINK -> linkColor
     }
 
     // Sizes
@@ -98,7 +96,7 @@ internal class ScriptureTextTheme(theme: ScriptureViewerTheme, density: Float, f
     // Highlights
 
     /** The background and, for a search hit, the text colour of a highlight (the text keeps its own colour on a bookmark). */
-    fun highlightColors(style: HighlightStyle): HighlightColors {
+    fun highlightColors(style: EbHighlightStyle): HighlightColors {
         val hex = style.colour
         if (style.name == "bookmark" && hex != null) {
             colour(fromHex = hex)?.let { colour ->

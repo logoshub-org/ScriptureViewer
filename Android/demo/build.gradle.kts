@@ -19,7 +19,7 @@ android {
     }
     buildFeatures { compose = true }
     buildTypes {
-        // A release build to measure with (DecodeBenchmark): optimised and not debuggable, signed with the debug key.
+        // A release build, optimised as an app would be (eBiblia's and the viewer's rules kept), signed with the debug key.
         release {
             isMinifyEnabled = true
             signingConfig = signingConfigs.getByName("debug")
@@ -32,7 +32,7 @@ android {
     }
     sourceSets {
         named("main") {
-            assets.directories.add("../../Transpile/Tests/ScriptureTextTests/Resources")
+            assets.directories.add("../../Tests/ScriptureViewerTests/Fixtures")
             kotlin.directories.add("../shared/kotlin")
         }
     }

@@ -1,22 +1,16 @@
 # ScriptureViewer
 
-A native scripture reader view for SwiftUI apps on iOS and Compose apps on Android. Each platform has its own viewer, TextKit 2 on iOS and a Kotlin `TextView` under Compose on Android; they share one text model and one set of inputs and events, written in Swift and transpiled to Kotlin by [Skip](https://skip.dev).
+A native scripture reader view for SwiftUI apps on iOS and Compose apps on Android. Each platform has its own viewer, TextKit 2 on iOS and a Kotlin `TextView` under Compose on Android, over one text model, [eBiblia](https://github.com/logoshub-org/eBiblia)'s `EbScriptureText`, and one set of inputs and events, written in Swift for iOS and in Kotlin for Android.
 
 Give it a chapter of scripture and it shows it as styled, scrollable, selectable text, then tells your app what the reader taps, selects and scrolls to. Your app keeps control of everything else: screens, navigation, bookmarks, lookups and settings.
 
 ## Where the scripture comes from
 
-You supply the text, already parsed. ScriptureViewer parses no text markup, and works with any provider of text. A provider parses a Bible chapter, presents it for the reader's options, and gives your app the text model in one of three forms:
-
-- compact bytes, for `ScriptureText(encoded:)`
-- JSON, for `ScriptureText(json:)`, on iOS and Android
-- values built in code
-
-eBiblia, PocketSword's library for SWORD modules and USFM Bibles, is the reference provider. The forms, the rules a provider keeps and a check for them (`validationProblems()`) are set out in [ScriptureTextModel.md](ScriptureTextModel.md#providing-text-041).
+eBiblia, PocketSword's library for SWORD modules and USFM Bibles, parses a chapter, presents it for the reader's options and gives it as an `EbScriptureText`: the text the viewer shows. The text's rules (what a tap lands on, what a copy gives, where a highlight paints) and the style sheet are eBiblia's too. Another provider's text comes in through eBiblia's JSON form, `EbScriptureText(json:)` on iOS and `EbScriptureText.fromJson` on Android.
 
 ## How the text is shaped
 
-A `ScriptureText` is plain text with no markup in it, and a separate list of ranges that say what parts of it are. There are no tags, backslashes or escapes in the text; this approach is usually called standoff markup. USFM, OSIS and GBF are inputs a provider turns into this form: the viewer never sees them.
+An `EbScriptureText` is plain text with no markup in it, and a separate list of ranges that say what parts of it are. There are no tags, backslashes or escapes in the text; this approach is usually called standoff markup.
 
 ```
 text:   "1 In the beginning God created the heaven and the earth."
@@ -26,7 +20,7 @@ verses: verse 1 is 0–56
 words:  (verse 1, word 0) is 2–4, (verse 1, word 1) is 5–8, …
 ```
 
-The only characters in `text` besides the words are ones the reader sees on screen, such as the verse number `1`, a footnote `*` or a visible `<H7225>`. They are in the string because they are drawn, laid out and selected like any other text; when the reader hides them, the provider leaves them out. Offsets count UTF-16 units, the same on iOS and Android. Saved bookmarks and notes key on *(verse, word number)*, not on offsets, so they stay put when the reader shows or hides markers.
+The only characters in `text` besides the words are ones the reader sees on screen, such as the verse number `1`, a footnote `*` or a visible `<H7225>`. Offsets count UTF-16 units, the same on iOS and Android. Saved bookmarks and notes key on *(verse, word number)*, not on offsets, so they stay put when the reader shows or hides markers. The model is described in eBiblia's [API](https://github.com/logoshub-org/eBiblia/blob/main/docs/API.md#the-text-ebscripturetext).
 
 ## What the viewer gives your app
 
@@ -40,44 +34,43 @@ The only characters in `text` besides the words are ones the reader sees on scre
 
 ## Installing
 
-In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and add the **ScriptureViewer** library.
+**iOS** (iOS 17 or later). In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and add the **ScriptureViewer** library. eBiblia comes with it.
 
 ```swift
-.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.6.0")
+.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.7.0")
 ```
 
-Xcode asks you to trust the Skip build plugin the first time (**Trust & Enable**). Nothing of Skip runs in an iOS app, and an iOS-only
-app can leave it out: see [Instructions.md](Instructions.md#skip-and-android).
-
-Requires iOS 17. On Android, the same package serves an app built with [Skip](https://skip.dev) (Android 9,
-API 28, or later; its Compose screens call the viewer); see [Instructions.md](Instructions.md#skip-and-android). The text model is also available as a
-separate library (`ScriptureText`) with no UI framework.
+**Android** (Android 9, API 28, or later). Each release carries the library as a Maven folder, `ScriptureViewer-android-<version>-maven.zip` with its SHA-256: add the folder as a Maven repository beside eBiblia's, and depend on `org.logoshub:scriptureviewer:<version>`, which brings `org.logoshub:ebiblia`. See [Android/README.md](Android/README.md).
 
 ## Quick look
 
 ```swift
-import ScriptureViewer
+import ScriptureViewer                               // eBiblia's types come with it
 
-let chapter = try ScriptureText(json: data)        // or ScriptureText(encoded: bytes), from your provider
+guard let chapter = library.text(forModule: "KJV", book: "Gen", chapter: 1, options: options) else { return }   // an EbScriptureText
 
 ScriptureViewer(text: chapter)                      // shows it, with the default theme and settings
 
 // Most apps also listen and steer:
 let controller = ScriptureViewerController()
 var events = ScriptureViewerEvents()
-events.onTap = { target in print(target.kind, target.key) }   // a verse number, word, note or link
+events.onTap = { target in print(target.kind, target.key) }   // an EbTapTarget: a verse number, word, note or link
 ScriptureViewer(text: chapter, controller: controller, events: events)
 controller.scroll(toVerse: 16)
 ```
 
-Every parameter but `text` is optional: `theme` (night mode, page colour, font, size), `highlights` (bookmarks, search marks), `configuration`
-(insets, scrolling, the selection menu), `controller` and `events`.
+```kotlin
+ScriptureViewer(text = chapter, controller = controller, events = events)   // scripture.viewer.compose.ScriptureViewer
+```
+
+Every parameter but `text` is optional: `theme` (night mode, page colour, font, size, style sheet), `highlights` (bookmarks, search marks),
+`configuration` (insets, scrolling, the selection menu), `controller` and `events`.
 
 ## Learn more
 
-- [Instructions.md](Instructions.md) covers the libraries, getting text into the viewer in any of its three forms, the viewer's inputs and events, the Skip build and Android, and the tests.
+- [Instructions.md](Instructions.md) covers installing, the viewer's inputs and events, Android, the tests and versions.
 - [ScriptureViewerContract.md](ScriptureViewerContract.md) specifies the viewer's inputs and events one by one.
-- [ScriptureTextModel.md](ScriptureTextModel.md) explains the text model: its shape, the rules it keeps (UTF-16 offsets, spans in start order), how a tap finds what is under it, how to provide text (built in code, JSON, encoded text), and what could change.
+- [Android/README.md](Android/README.md) covers the Android library: building it, its tests, and how it differs from the iOS view.
 
 ## Licence
 
