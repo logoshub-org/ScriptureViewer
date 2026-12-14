@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/logoshub-org/eBiblia.git",
       "state" : {
-        "revision" : "6b50ee97966a21a8527bf860fdab53025ac956ec",
-        "version" : "0.8.0"
+        "revision" : "e4649125b9255d96e18d08af01ef289512ee16f5",
+        "version" : "0.8.1"
       }
     }
   ],
