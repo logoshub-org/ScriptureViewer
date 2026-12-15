@@ -37,7 +37,7 @@ The only characters in `text` besides the words are ones the reader sees on scre
 **iOS** (iOS 17 or later). In Xcode, choose **File > Add Package Dependencies**, enter the URL below, and add the **ScriptureViewer** library. eBiblia comes with it.
 
 ```swift
-.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.7.0")
+.package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.8.0")
 ```
 
 **Android** (Android 9, API 28, or later). Each release carries the library as a Maven folder, `ScriptureViewer-android-<version>-maven.zip` with its SHA-256: add the folder as a Maven repository beside eBiblia's, and depend on `org.logoshub:scriptureviewer:<version>`, which brings `org.logoshub:ebiblia`. See [Android/README.md](Android/README.md).

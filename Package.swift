@@ -21,7 +21,7 @@ let package = Package(
     dependencies: [
         // The text model, its rules and the style sheet (0.7.0: ScriptureViewer's own model left for eBiblia's). Up to the next minor
         // version, as eBiblia's API may still change between minor versions.
-        .package(url: "https://github.com/logoshub-org/eBiblia.git", .upToNextMinor(from: "0.8.0")),
+        .package(url: "https://github.com/logoshub-org/eBiblia.git", .upToNextMinor(from: "0.8.2")),
     ],
     targets: [
         // The contract (Foundation) on every platform; the UIKit viewer on iOS only, its files empty on macOS (`#if canImport(UIKit)`).

@@ -11,11 +11,11 @@
 # version changes: here (with the release asset's checksum) and in ../gradle.properties (ebibliaVersion), which must agree.
 
 set -e
-VERSION=0.8.1
+VERSION=0.8.2
 REPOSITORY=logoshub-org/eBiblia
 ASSET="eBiblia-android-$VERSION-maven.zip"
 # SHA-256 of the release asset (the release publishes no checksum of it), checked on every download. Empty: the download's is printed, to be recorded here.
-SHA256=33bed805fab7dbaf8a7b89afad6bf169fbb2644c5f28be0211c76aad4cfe8fc5
+SHA256=67bec0142cd8d1de32b8ad10bb56f7c9ec121b844eb7ed98a00bab3419d3bcd6
 PROPERTIES="$(dirname "$0")/../gradle.properties"
 GRADLE_VERSION=$(sed -n 's/^ebibliaVersion=//p' "$PROPERTIES")
 if [ "$GRADLE_VERSION" != "$VERSION" ]; then

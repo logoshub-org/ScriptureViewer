@@ -44,7 +44,7 @@ the **ScriptureViewer** library. In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.7.0"),
+    .package(url: "https://github.com/logoshub-org/ScriptureViewer.git", exact: "0.8.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [

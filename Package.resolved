@@ -1,13 +1,13 @@
 {
-  "originHash" : "efc7276c1e0bddd082e6087dbc107b82c88f15c8f3d6bad7ac6ccac7a90bcd74",
+  "originHash" : "d62430d720454a059ad595fd341e682d6c308d0b9a953de520518a6a6582ed98",
   "pins" : [
     {
       "identity" : "ebiblia",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/logoshub-org/eBiblia.git",
       "state" : {
-        "revision" : "e4649125b9255d96e18d08af01ef289512ee16f5",
-        "version" : "0.8.1"
+        "revision" : "205c90c5d0507c872cc78b1784f0daa942def625",
+        "version" : "0.8.2"
       }
     }
   ],

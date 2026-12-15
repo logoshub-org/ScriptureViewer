@@ -21,7 +21,7 @@ From the repository root, on `main`, after the tests pass (`swift test`, the iOS
 instrumented tests: [Instructions.md](Instructions.md#tests)):
 
 ```sh
-export VERSION=0.7.0
+export VERSION=0.8.0
 grep -n 'exact: "' README.md Instructions.md     # both must say the new version
 git add -A
 git commit -m "ScriptureViewer $VERSION: <what it brings>"
