@@ -1,5 +1,9 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Logos Hub Ltd
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
 # Publishes a ScriptureViewer release: the git tag, which is the Swift package's version, and on its GitHub release the Android
 # library, org.logoshub:scriptureviewer, as a Maven folder zipped (ScriptureViewer-android-<version>-maven.zip), the AAR on its own,

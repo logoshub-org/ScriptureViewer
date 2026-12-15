@@ -127,5 +127,6 @@ viewer target is kept small on purpose: what a host needs is `public`, and a tes
 
 ## Licence
 
-The package is Apache-2.0 (see [LICENSE](LICENSE)): each source file states it. It contains no GPL code, so a proprietary or open-source
-application may use it, as the Apache License allows. The test modules keep their own licences: see [NOTICE](NOTICE).
+The package is MPL-2.0 (see [LICENSE](LICENSE)): each source file states it. An application under any licence, open-source or
+proprietary, may use it; changes to the package's own files are shared under MPL-2.0. It may be combined into a GPL application
+(MPL-2.0 sections 1.12 and 3.3): never attach MPL-2.0's Exhibit B. The test modules keep their own licences: see [NOTICE](NOTICE).

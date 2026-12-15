@@ -1,5 +1,9 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MPL-2.0
 // Copyright (C) 2026 Logos Hub Ltd
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
 // The viewer as an Android library: the composable, the view under it, and the contract (`scripture.viewer`), over eBiblia's text
 // model. Published as org.logoshub:scriptureviewer, a Maven folder (`./gradlew :scriptureviewer:publishReleasePublicationToReleaseRepository
@@ -81,7 +85,7 @@ afterEvaluate {
                     name.set("ScriptureViewer for Android")
                     description.set("A scrollable, selectable scripture text view for Compose, over eBiblia's text model.")
                     licenses {
-                        license { name.set("Apache-2.0"); url.set("https://www.apache.org/licenses/LICENSE-2.0") }
+                        license { name.set("MPL-2.0"); url.set("https://www.mozilla.org/MPL/2.0/") }
                     }
                 }
             }

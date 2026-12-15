@@ -74,4 +74,4 @@ Every parameter but `text` is optional: `theme` (night mode, page colour, font, 
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MPL-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
